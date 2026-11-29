@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-11-29, after the owner asked to set the order of the bar's sections from Settings. Built, and on the phone as 1.0.122: Settings › Bar sections has a drag handle on each row. Not published. See "This round: the order of the bar".
+Updated 2026-11-29, after the owner asked to set the order of the bar's sections from Settings. Built, on the phone as 1.0.122, and published on the owner's word: Settings › Bar sections has a drag handle on each row. See "This round: the order of the bar".
 
 Updated 2026-11-22, after the owner tried the pill fix and said the rest is fine, and asked for one more thing: the pages should change while a finger drags along the bar, not only when it lets go. Built, on the phone as 1.0.121, and one slow drag was read frame by frame from a screen recording. Published on the owner's word after they tried it. See "This round: a drag along the bar carries the pages".
 

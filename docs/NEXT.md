@@ -1,6 +1,6 @@
 # Next
 
-Updated 2026-11-29: the owner asked to order the bar's sections from Settings. Built and on the phone as 1.0.122, not published (see `STATUS.md`, "This round: the order of the bar"). Items 250 to 252 of section 2.
+Updated 2026-11-29: the owner asked to order the bar's sections from Settings. Built, on the phone as 1.0.122 and published (see `STATUS.md`, "This round: the order of the bar"). Items 250 to 252 of section 2.
 
 Updated 2026-11-22: the owner said the pill and the rest are fine (items 244 to 246 answered: good), and asked that the pages change while a finger drags along the bar. Built and on the phone as 1.0.121 (see `STATUS.md`, "This round: a drag along the bar carries the pages"). Items 247 to 249 of section 2. The owner tried it on the phone and said to publish: 1.0.121 is the newest GitHub release.
 
