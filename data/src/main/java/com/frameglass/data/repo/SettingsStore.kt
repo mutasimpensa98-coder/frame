@@ -15,8 +15,11 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.frameglass.data.api.AccentColor
 import com.frameglass.data.api.ApiKeyKind
 import com.frameglass.data.api.AppSettings
+import com.frameglass.data.api.AfterVideoEnds
 import com.frameglass.data.api.AutoSubtitleMode
 import com.frameglass.data.api.BarSections
+import com.frameglass.data.api.EqualiserChoice
+import com.frameglass.data.api.PlayerButtons
 import com.frameglass.data.api.ChipOrder
 import com.frameglass.data.api.CustomThemeDefaults
 import com.frameglass.data.api.FoldersMode
@@ -105,6 +108,26 @@ private object Prefs {
     val foldersMode = stringPreferencesKey(LayoutKeys.FOLDERS_MODE)
     val libraryChips = stringPreferencesKey(LayoutKeys.LIBRARY_CHIPS)
     // ---- End of library layout. ----
+
+    // ---- Player plus (owner requests of 2026-11-29). Keep this block whole. ----
+    /** The two strings are absent until the owner changes the buttons or the equaliser. */
+    val playerButtons = stringPreferencesKey(PlayerPlusKeys.PLAYER_BUTTONS)
+    val keepVolumeBoost = booleanPreferencesKey(PlayerPlusKeys.KEEP_VOLUME_BOOST)
+    val evenLoudness = booleanPreferencesKey(PlayerPlusKeys.EVEN_LOUDNESS)
+    val afterVideoEnds = stringPreferencesKey(PlayerPlusKeys.AFTER_VIDEO_ENDS)
+    val equaliserOn = booleanPreferencesKey(PlayerPlusKeys.EQUALISER_ON)
+    val equaliser = stringPreferencesKey(PlayerPlusKeys.EQUALISER)
+    // ---- End of player plus. ----
+}
+
+/** The preference names of the player plus settings. A name never changes once a build has shipped with it. */
+internal object PlayerPlusKeys {
+    const val PLAYER_BUTTONS = "playerButtons"
+    const val KEEP_VOLUME_BOOST = "keepVolumeBoost"
+    const val EVEN_LOUDNESS = "evenLoudness"
+    const val AFTER_VIDEO_ENDS = "afterVideoEnds"
+    const val EQUALISER_ON = "equaliserOn"
+    const val EQUALISER = "equaliser"
 }
 
 /** The preference names of the library layout. A name never changes once a build has shipped with it. */
@@ -125,7 +148,30 @@ internal object ViewKeys {
 
 /** How AppSettings is laid out in the preferences file. Pure, so a round trip is tested without a phone. */
 internal object SettingsPrefs {
-    fun read(p: Preferences): AppSettings = readLibraryLayout(p, readBar(p, readViews(p, readBase(p))))
+    fun read(p: Preferences): AppSettings =
+        readPlayerPlus(p, readLibraryLayout(p, readBar(p, readViews(p, readBase(p)))))
+
+    // ---- Player plus (owner requests of 2026-11-29): read and written apart from the lists below. ----
+    private fun readPlayerPlus(p: Preferences, s: AppSettings): AppSettings = s.copy(
+        playerButtons = PlayerButtons.normalise(p[Prefs.playerButtons]),
+        keepVolumeBoost = p[Prefs.keepVolumeBoost] ?: s.keepVolumeBoost,
+        evenLoudness = p[Prefs.evenLoudness] ?: s.evenLoudness,
+        afterVideoEnds = AfterVideoEnds.parse(p[Prefs.afterVideoEnds]) ?: s.afterVideoEnds,
+        equaliserOn = p[Prefs.equaliserOn] ?: s.equaliserOn,
+        equaliser = EqualiserChoice.normalise(p[Prefs.equaliser]),
+    )
+
+    private fun writePlayerPlus(p: MutablePreferences, s: AppSettings) {
+        val buttons = PlayerButtons.normalise(s.playerButtons)
+        if (buttons == null) p.remove(Prefs.playerButtons) else p[Prefs.playerButtons] = buttons
+        p[Prefs.keepVolumeBoost] = s.keepVolumeBoost
+        p[Prefs.evenLoudness] = s.evenLoudness
+        p[Prefs.afterVideoEnds] = s.afterVideoEnds.name
+        p[Prefs.equaliserOn] = s.equaliserOn
+        val equaliser = EqualiserChoice.normalise(s.equaliser)
+        if (equaliser == null) p.remove(Prefs.equaliser) else p[Prefs.equaliser] = equaliser
+    }
+    // ---- End of player plus. ----
 
     // ---- View sizes (owner request of 2026-11-21): read and written apart from the lists below. ----
     private fun readViews(p: Preferences, s: AppSettings): AppSettings =
@@ -249,6 +295,7 @@ internal object SettingsPrefs {
         writeViews(p, s)
         writeBar(p, s)
         writeLibraryLayout(p, s)
+        writePlayerPlus(p, s)
     }
 }
 
