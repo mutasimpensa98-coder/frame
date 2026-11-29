@@ -92,6 +92,37 @@ private val TMDB_HOSTS: Set<String> = setOf(
 
 private val OMDB_HOSTS: Set<String> = setOf("www.omdbapi.com", OMDB_POSTER_HOST)
 
+// ---- Update check (owner request of 2026-11-29). Keep this block whole; see UpdateFeed.kt. ----
+/**
+ * Marks a call of the update check, as an OkHttp tag that a redirect keeps. Such a call goes only to [UPDATE_HOSTS],
+ * and on GitHub's own hosts only under Frame's repository. It sends nothing about the library, so neither the Online
+ * features switch nor a service switch closes it: the check has a switch of its own, which :data reads before it
+ * calls. An untagged call never reaches api.github.com.
+ */
+internal object UpdateCall
+
+/** Read from live replies on 2026-11-29: release assets redirect from github.com to release-assets.githubusercontent.com. */
+internal val UPDATE_HOSTS: Set<String> = setOf(
+    "api.github.com",
+    "github.com",
+    "release-assets.githubusercontent.com",
+    "objects.githubusercontent.com",
+)
+
+/** On these hosts an update call must stay inside Frame's repository. The asset hosts serve signed one-off links. */
+private val UPDATE_PATHS: Map<String, String> = mapOf(
+    "api.github.com" to "/repos/$UPDATE_REPO/",
+    "github.com" to "/$UPDATE_REPO/releases/",
+)
+
+private fun checkUpdateCall(url: HttpUrl) {
+    if (!url.isHttps) throw BlockedRequestException("cleartext")
+    if (url.host !in UPDATE_HOSTS) throw BlockedRequestException(url.host)
+    val prefix = UPDATE_PATHS[url.host] ?: return
+    if (!url.encodedPath.startsWith(prefix)) throw BlockedRequestException(url.host)
+}
+// ---- End of update check. ----
+
 /** Dropped on a redirect to another host, including hosts on the allow-list. */
 private val CREDENTIAL_HEADERS = listOf("Authorization", "Api-Key", "X-API-Key")
 
@@ -107,8 +138,10 @@ private val NetConfig.tmdbOn: Boolean get() = (this as? ServiceSwitches)?.tmdbEn
 private val NetConfig.imdbOn: Boolean get() = (this as? ServiceSwitches)?.imdbEnabled != false
 
 internal class NetPolicy(private val config: () -> NetConfig?) {
-    fun check(url: HttpUrl) {
+    /** [update] is a call of the update check, which [checkUpdateCall] rules alone. */
+    fun check(url: HttpUrl, update: Boolean = false) {
         val current = config() ?: throw BlockedRequestException("not configured")
+        if (update) return checkUpdateCall(url)
         if (!current.onlineEnabled) throw OnlineDisabledException()
         if (!url.isHttps) throw BlockedRequestException("cleartext")
         val host = url.host
@@ -128,7 +161,7 @@ internal class GuardInterceptor(private val policy: NetPolicy) : Interceptor {
         var request = chain.request()
         var hops = 0
         while (true) {
-            policy.check(request.url)
+            policy.check(request.url, update = request.tag(UpdateCall::class.java) != null)
             val response = chain.proceed(request)
             val next = redirectOf(request, response) ?: return response
             response.close()
@@ -239,8 +272,8 @@ internal suspend fun <T> softly(block: suspend () -> NetResult<T>): NetResult<T>
     Failure(Reason.BAD_RESPONSE)
 }
 
-/** Stops with false as soon as more than [limit] bytes have come through. */
-internal fun InputStream.copyCapped(output: OutputStream, limit: Long): Boolean {
+/** Stops with false as soon as more than [limit] bytes have come through. [progress] hears the running total. */
+internal fun InputStream.copyCapped(output: OutputStream, limit: Long, progress: (Long) -> Unit = {}): Boolean {
     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
     var total = 0L
     while (true) {
@@ -249,6 +282,7 @@ internal fun InputStream.copyCapped(output: OutputStream, limit: Long): Boolean 
         total += count
         if (total > limit) return false
         output.write(buffer, 0, count)
+        progress(total)
     }
 }
 
@@ -294,15 +328,19 @@ internal class Http(
         return download(Request.Builder().url(parsed).build(), target, label)
     }
 
-    /** A body over [maxBytes] fails and leaves nothing behind. */
+    /**
+     * A body over [maxBytes] fails and leaves nothing behind, and so does a cancelled call. [progress] hears the bytes
+     * saved so far, on OkHttp's thread.
+     */
     suspend fun download(
         request: Request,
         target: File,
         label: String,
         keyed: Boolean = false,
         maxBytes: Long = Long.MAX_VALUE,
+        progress: (Long) -> Unit = {},
     ): NetResult<Unit> = exchange(request, label) { response ->
-        if (response.isSuccessful) save(response, target, label, maxBytes) else failureFor(response.code, label, keyed)
+        if (response.isSuccessful) save(response, target, label, maxBytes, progress) else failureFor(response.code, label, keyed)
     }
 
     private fun checked(reply: NetResult<HttpReply>, label: String, keyed: Boolean): NetResult<String> = when (reply) {
@@ -310,12 +348,18 @@ internal class Http(
         is Ok -> if (reply.value.isOk) Ok(reply.value.body) else failureFor(reply.value.code, label, keyed)
     }
 
-    private fun save(response: Response, target: File, label: String, maxBytes: Long): NetResult<Unit> {
+    private fun save(
+        response: Response,
+        target: File,
+        label: String,
+        maxBytes: Long,
+        progress: (Long) -> Unit,
+    ): NetResult<Unit> {
         target.absoluteFile.parentFile?.mkdirs()
         val part = File(target.path + ".part")
         try {
             val fits = response.body.byteStream().use { input ->
-                part.outputStream().use { output -> input.copyCapped(output, maxBytes) }
+                part.outputStream().use { output -> input.copyCapped(output, maxBytes, progress) }
             }
             if (!fits) return Failure(Reason.BAD_RESPONSE, "$label too large")
             if (part.length() == 0L) return Failure(Reason.BAD_RESPONSE, "$label empty")
