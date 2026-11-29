@@ -93,8 +93,10 @@ internal data class BackupSettings(
     // ---- End of view sizes. ----
     // ---- Bar sections (owner request of 2026-11-22). One field; keep this block whole. ----
     /**
-     * The sections of the tab bar as BarSections writes them. Null in a backup written before this setting and for
-     * a bar the owner never changed: both keep what the phone holds. So does a value with no section this build knows.
+     * The sections of the tab bar and their order, as BarSections writes them. Null in a backup written before this
+     * setting and for a bar the owner never changed: both keep what the phone holds. So does a value with no section
+     * this build knows. A backup written before the order (2026-11-29) holds only the sections that are on, and they
+     * come back in the default order.
      */
     val barSections: String? = null,
     // ---- End of bar sections. ----

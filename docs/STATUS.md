@@ -1,5 +1,7 @@
 # Status
 
+Updated 2026-11-29, after the owner asked to set the order of the bar's sections from Settings. Built, and on the phone as 1.0.122: Settings › Bar sections has a drag handle on each row. Not published. See "This round: the order of the bar".
+
 Updated 2026-11-22, after the owner tried the pill fix and said the rest is fine, and asked for one more thing: the pages should change while a finger drags along the bar, not only when it lets go. Built, on the phone as 1.0.121, and one slow drag was read frame by frame from a screen recording. Published on the owner's word after they tried it. See "This round: a drag along the bar carries the pages".
 
 Updated 2026-11-22, with the phone connected: the two test folders the owner saw in the Folders tab were not on the phone. Their files had been deleted long ago, and the folder views listed the rows the database keeps for gone files. Fixed, shipped to the phone as 1.0.120 and seen there: the two folders are no longer listed. See "This round: gone files leave the folder views".
@@ -514,6 +516,20 @@ The owner asked for a Continue watching widget and launcher shortcuts (waiver of
 Schema 5: `Title` gains `seriesStatus`, `nextAirDate`, `nextSeason`, `nextEpisode` and `trailerKey`, all nullable, through `STATEMENTS_4_5` and `MIGRATION_4_5`, registered in `FrameDb.open`. `MigrationSchemaTest` holds them against the exported `5.json`, and `tools/check_update.py` passes. The F-M11 purge clears them with the other TMDB fields. The backup format carries no TMDB text, so it is unchanged. A swipe to refresh refetches every TMDB title fetched more than 10 minutes before, which fills these fields for titles already in the library, and also every series whose announced date has passed. The TMDB details call now appends `videos` and sends `include_video_language`.
 
 `Api.kt` gained `TitleDetail.upcoming`, `TitleDetail.trailerKey`, `ContinueItem.upcoming`, `UpcomingEpisode`, `ResumeEntry`, `PickOption`, and `LibraryRepository.quickResume()`, `resumeChanges` and `tonightPool`, all with defaults.
+
+## This round: the order of the bar
+
+Owner request of 2026-11-29: «ترتيب ايقونات الـbar من الاعدادات».
+
+Settings › Bar sections lists every section in the order of the bar, the ones that are off among them. Each row has a drag handle at its end, outside the switch, so touching it never flips the switch. Dragging the handle lifts the row: it follows the finger, the others slide out of its way, a light tick marks each trade, and the order is saved when the finger lets go. The preview bar at the bottom follows the order of the drag while it lasts. A section that is off keeps its place, so turning it back on puts it there. A screen reader gets "Move up" and "Move down" on each row.
+
+The order decides everything that follows the bar: the first tab is where the app opens and where Back returns to, as before.
+
+Storage, one key as before (`barSections`): every section in the owner's order, with a minus before the ones that are off, as `library,home,-folders,-search,settings` (`BarSections.encode`, `normalise`, `order`, `complete`, `moved`; `AppSettings.barOrder`, `withOrder`). A value written before the order, such as `home,library,search`, reads as the same bar in the default order. A build from before the order reads a new value as the sections that are on, in its own order: it does not know the ids with a minus and skips them. Backups carry the order in the same field; a backup from before the order restores in the default order.
+
+Tests: `BarSectionsTest` (23, seven of them new: order kept through the switches, an old value, an old build's reading, moves, completion, the backup with and without the order). All modules: 1,737 run, 1,736 passed, 0 failed, 1 skipped.
+
+On the phone, 1.0.122 installed over 1.0.121 by `fg.ps1 ship`. A screen recording of one slow drag of Library from third place to the top was read frame by frame: the row lifts, Folders and then Home slide down out of its way, it settles at the top, and the preview bar shows Library first. It was dragged back, and the owner's order is as it was. Not seen: a fast drag, the Arabic page, a screen reader, reduced motion, and the app opening on a first tab other than Home.
 
 ## This round: a drag along the bar carries the pages
 

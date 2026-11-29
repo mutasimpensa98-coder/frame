@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -287,13 +288,33 @@ internal fun SettingsSwitchLink(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    // A control at the end, such as a drag handle, sits outside the switch, so touching it never flips it.
+    Row(modifier.fillMaxWidth().heightIn(min = RowMinHeight), verticalAlignment = Alignment.CenterVertically) {
+        SwitchRowBody(icon, hue, title, description, checked, onChange, enabled, endPadding = if (trailing == null) FrameSpacing.S16 else FrameSpacing.S4)
+        trailing?.invoke()
+    }
+}
+
+@Composable
+private fun RowScope.SwitchRowBody(
+    icon: ImageVector,
+    hue: TileHue,
+    title: String,
+    description: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    enabled: Boolean,
+    endPadding: Dp,
 ) {
     Row(
         modifier = Modifier
-            .fillMaxWidth()
+            .weight(1f)
             .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
             .heightIn(min = RowMinHeight)
-            .padding(horizontal = FrameSpacing.S16, vertical = FrameSpacing.S12),
+            .padding(start = FrameSpacing.S16, end = endPadding, top = FrameSpacing.S12, bottom = FrameSpacing.S12),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(FrameSpacing.S12),
     ) {

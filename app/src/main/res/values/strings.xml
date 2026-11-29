@@ -251,7 +251,10 @@
     <string name="app_bar_search_hint">Search as a tab of its own</string>
     <string name="app_bar_settings_hint">When off, Settings opens from the top of the first section</string>
     <string name="app_bar_last">At least one section must stay on</string>
-    <string name="app_bar_note">Changes apply at once. With one section left, the bar is hidden.</string>
+    <string name="app_bar_note">Drag a section by its handle to change its place in the bar. Changes apply at once. With one section left, the bar is hidden.</string>
+    <string name="app_bar_drag">Drag to change the order</string>
+    <string name="app_bar_move_up">Move up</string>
+    <string name="app_bar_move_down">Move down</string>
     <string name="app_bar_preview">Preview</string>
     <string name="app_settings_library_hint">Search, excluded folders and hidden titles</string>
     <string name="app_settings_playback_hint">Double-tap, next episode and audio</string>

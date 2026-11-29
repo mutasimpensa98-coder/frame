@@ -1,5 +1,7 @@
 # Next
 
+Updated 2026-11-29: the owner asked to order the bar's sections from Settings. Built and on the phone as 1.0.122, not published (see `STATUS.md`, "This round: the order of the bar"). Items 250 to 252 of section 2.
+
 Updated 2026-11-22: the owner said the pill and the rest are fine (items 244 to 246 answered: good), and asked that the pages change while a finger drags along the bar. Built and on the phone as 1.0.121 (see `STATUS.md`, "This round: a drag along the bar carries the pages"). Items 247 to 249 of section 2. The owner tried it on the phone and said to publish: 1.0.121 is the newest GitHub release.
 
 Updated 2026-11-22, with the phone connected: the phone runs 1.0.120, installed over 1.0.119. The old test folders `FG Titles` and `FGDemo` the owner saw in the Folders tab were not on the phone: the app listed the rows it keeps for deleted files. Fixed and seen on the phone (see `STATUS.md`, "This round: gone files leave the folder views"). Item 246 of section 2. 1.0.120 was then published as a GitHub release on the owner's word. The pill fix of 1.0.119 is on the phone and the owner has not yet said how it feels (items 244 and 245).
@@ -378,6 +380,9 @@ Android 11 و12 (فرع `android10`، تنازل 2026-11-19). هذه للشخص 
 247. اسحب الكبسولة على الشريط ببطء من أول قسم لآخر قسم: هل الصفحات تتحرك معها طول السحب، ولما تفلت تستقر على القسم الأقرب؟
 248. نفس السحب بسرعة، وسحب قصير ترجع فيه لنفس القسم: هل في تقطيع أو قفزة في الصفحة؟
 249. حط إصبعك على قسم بعيد عن الكبسولة واسحب من هناك: هل الصفحة تجي لمكان إصبعك بشكل مقبول؟
+250. افتح الإعدادات ← أقسام الشريط واسحب قسم من المقبض اللي في طرفه لمكان ثاني: هل الصفوف تفسح له بسلاسة، والشريط تحت يتغير ترتيبه، والترتيب يبقى بعد ما تطلع وترجع؟
+251. حط قسم غير «الرئيسية» في الأول: هل التطبيق يفتح عليه، وزر الرجوع يرجع له؟
+252. طفّي قسم وانقله، ثم شغّله: هل يرجع في المكان اللي حطيته فيه؟
 
 ## 3. Watch for on the phone
 

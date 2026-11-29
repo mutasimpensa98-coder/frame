@@ -247,7 +247,10 @@
     <string name="app_bar_search_hint">البحث في تبويب مستقل</string>
     <string name="app_bar_settings_hint">عند إيقافه تُفتح الإعدادات من أعلى أول قسم</string>
     <string name="app_bar_last">لا بد أن يبقى قسم واحد على الأقل</string>
-    <string name="app_bar_note">التغييرات تُطبَّق فورًا. إذا بقي قسم واحد يختفي الشريط.</string>
+    <string name="app_bar_note">اسحب القسم من مقبضه لتغيير مكانه في الشريط. التغييرات تُطبَّق فورًا. إذا بقي قسم واحد يختفي الشريط.</string>
+    <string name="app_bar_drag">اسحب لتغيير الترتيب</string>
+    <string name="app_bar_move_up">انقل لفوق</string>
+    <string name="app_bar_move_down">انقل لتحت</string>
     <string name="app_bar_preview">معاينة الشريط</string>
     <string name="app_settings_library_hint">البحث والمجلدات المستبعدة والعناوين المخفية</string>
     <string name="app_settings_playback_hint">اللمس المزدوج والحلقة التالية والصوت</string>
