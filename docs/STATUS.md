@@ -1,5 +1,7 @@
 # Status
 
+Updated 2026-12-03, after the batch the owner chose on 2026-11-29 was built, merged into `main` and reviewed: playlists with shuffle and repeat, the player's buttons, volume boost and equaliser, what happens after a video ends, HDR headroom, the owner's own rating, Home rows, Library filters, and updates from inside the app. Database schema 8. Not installed and not seen on a phone when this was written. See "This round: the batch of 2026-11-29".
+
 Updated 2026-11-29, after the owner asked to set the order of the bar's sections from Settings. Built, on the phone as 1.0.122, and published on the owner's word: Settings › Bar sections has a drag handle on each row. See "This round: the order of the bar".
 
 Updated 2026-11-22, after the owner tried the pill fix and said the rest is fine, and asked for one more thing: the pages should change while a finger drags along the bar, not only when it lets go. Built, on the phone as 1.0.121, and one slow drag was read frame by frame from a screen recording. Published on the owner's word after they tried it. See "This round: a drag along the bar carries the pages".
@@ -516,6 +518,43 @@ The owner asked for a Continue watching widget and launcher shortcuts (waiver of
 Schema 5: `Title` gains `seriesStatus`, `nextAirDate`, `nextSeason`, `nextEpisode` and `trailerKey`, all nullable, through `STATEMENTS_4_5` and `MIGRATION_4_5`, registered in `FrameDb.open`. `MigrationSchemaTest` holds them against the exported `5.json`, and `tools/check_update.py` passes. The F-M11 purge clears them with the other TMDB fields. The backup format carries no TMDB text, so it is unchanged. A swipe to refresh refetches every TMDB title fetched more than 10 minutes before, which fills these fields for titles already in the library, and also every series whose announced date has passed. The TMDB details call now appends `videos` and sends `include_video_language`.
 
 `Api.kt` gained `TitleDetail.upcoming`, `TitleDetail.trailerKey`, `ContinueItem.upcoming`, `UpcomingEpisode`, `ResumeEntry`, `PickOption`, and `LibraryRepository.quickResume()`, `resumeChanges` and `tonightPool`, all with defaults.
+
+## This round: the batch of 2026-11-29
+
+The owner picked nine ideas from a survey of other players, and asked for updates from inside the app. The work was postponed to 2026-12-03 and built that day by four agents in worktrees (`updates`, `player-plus`, `library-plus`, then `playlists` on the merge of the three), merged into `plus` and then `main`. An independent read of the first three branches found no data-loss or crash defect and fourteen behavioural ones; eleven are fixed, three are left as said below.
+
+**Updates from inside the app** (`data/update/*`, `net/UpdateFeed.kt`, `settings/UpdatesSection.kt`, waiver in `WAIVERS.md`)
+- At most once a day when the app opens, and on "Check now", Frame reads the latest release of its public GitHub repository. It sends a fixed User-Agent and nothing about the library. It has its own switch on About and does not obey the Online features switch; the waiver says so.
+- A newer version shows a sheet once per version (Update / Later / Skip this version) and a mark on Settings › About. Nothing downloads before "Update".
+- The APK is downloaded to the cache and checked before Android sees it: size as GitHub gave it, package `com.frameglass.player`, a higher versionCode, and the same signing certificate as the installed app. Any failure deletes the file. Then a PackageInstaller session, and Android's own confirm screen. New permission: `REQUEST_INSTALL_PACKAGES`.
+- Calls are HTTPS only, to four GitHub hosts, inside Frame's repository paths on the two that have them, checked at every redirect.
+- Settings › About has an Updates card: installed version, last check and result, Check now, Update, the switch, the notes of the available and of the installed version, and a link to all versions.
+
+**Player** (`playerui/*`, `engine/AudioEffects.kt`, `settings/PlayerButtonsScreen.kt`)
+- Settings › Playback › Player buttons: a switch and a drag handle per optional button. A button that is off, or that does not fit the width, is a row in ⋮ More, which always keeps its size.
+- The volume swipe goes past full volume into a boost up to 200 % (+10 dB, LoudnessEnhancer). The boost is cleared when system volume drops below its maximum by any means, and when the output device changes. It starts at 100 % for each video unless "Keep the volume boost" is on.
+- "Even out loudness" on Android 15 and later, for tracks that carry loudness data and play through the phone's own decoder.
+- Equaliser in the player's Audio sheet: on/off, the device's presets, a slider per band. Hidden where the device has none.
+- Settings › Playback › After a video ends: Nothing (default) / Play the next one / Offer to delete the file. The offer shows for 8 seconds with a shrinking bar and then behaves as Keep (owner decision of 2026-12-03); it is withdrawn by a seek back, never shown in the private folder, a pop-up, a queue or for a file opened from another app, and only the red confirm of the app's delete sheet deletes.
+- On Android 15 and later an HDR video is held to 2x headroom while controls or sheets are over it.
+
+**Library** (`data/api/ApiLibraryPlus.kt`, `logic/LibraryPlusRules.kt`, `logic/Views.kt`)
+- The owner's rating, 1 to 10, from Details and from a card's long-press menu; shown after the year on cards; a sort "Your rating" and a filter. Stored in `Title.myRating` (schema 7), kept through hide, merge and the private folder, carried by backups.
+- A Filters sheet in Library: genres, decade, length, watch state, TMDB/IMDb rating, the owner's rating, has subtitles (any language: the database does not record the language).
+- Settings › Home rows: a switch and a drag handle per row, and rows saved from Library's current chip, sort and filters. Home is unchanged until the owner changes a row.
+
+**Playlists** (`app/playlists/*`, schema 8: two tables)
+- Library ⋮ › Playlists. Add from the long-press menu of a title, an episode or a file, and from the selection bar. Items are kept by file identity, so they survive a rename or a move; a file that is gone stays dimmed and is skipped.
+- Playing a list gives the player a queue: previous and next, an Up next sheet, and optional buttons Repeat (off, all, one; one works on any video), Shuffle and Up next. Play all and Shuffle all for Library's current list and for a folder.
+
+**Checks**: 1,967 unit tests run, 1,966 passed, 0 failed, 1 skipped. `tools/check_update.py` passed: 7 steps, 28 tables, 21 saved rows kept. The release build is made with R8 and no warnings.
+
+**Left as they are, known**
+- A backup written by this build is refused by an older build (unknown fields), and schema 8 cannot be opened by one. Going back to an older version is not possible without losing the library. The pattern is older than this round.
+- A release whose tag does not match the versionCode inside its APK loops on "not newer". Only a publishing mistake makes one; `fg.ps1` names both from the same number.
+- Headset and notification next/previous do not move a playlist queue, and a queue is lost when the app is killed.
+
+**Not seen on a phone**: everything in this section. In order of risk: the upgrade of the installed database from 6 to 8, the install of an update by the app itself, the audio effects on this phone, the drag on the three reorder pages and on a playlist, the look of every new sheet, and Arabic.
 
 ## This round: the order of the bar
 
