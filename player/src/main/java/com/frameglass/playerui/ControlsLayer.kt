@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
@@ -159,6 +158,9 @@ private val RailThin = 3.dp
 private val RailThick = 6.dp
 private val SeekTouchHeight = 28.dp
 private val RowIconSize = 44.dp
+
+/** What the lower row keeps clear at each of its ends. */
+private val RowPadding = FrameSpacing.S4
 private val IconSize = 24.dp
 private val SkipButtonSize = 56.dp
 private val PlayButtonSize = 72.dp
@@ -475,28 +477,44 @@ private fun BottomCluster(session: PlayerSession, ui: PlayerUiState, actions: Pl
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (maxWidth >= WideRowWidth) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    IconRow(session, ui, actions)
-                    Spacer(Modifier.weight(1f))
+                    // The buttons get what the time leaves, and are told how much that is.
+                    BoxWithConstraints(Modifier.weight(1f)) {
+                        IconRow(session, ui, actions, maxWidth)
+                    }
                     TimePill(state, ui)
                 }
             } else {
                 // A portrait video has no room for both on one line.
+                val width = maxWidth
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(FrameSpacing.S8)) {
                     TimePill(state, ui, Modifier.align(Alignment.End))
-                    IconRow(session, ui, actions, Modifier.align(Alignment.CenterHorizontally))
+                    IconRow(session, ui, actions, width, Modifier.align(Alignment.CenterHorizontally))
                 }
             }
         }
     }
 }
 
-/** The owner's buttons in the owner's order (owner request of 2026-11-29), then ⋮ More, which never leaves. */
+/**
+ * The owner's buttons in the owner's order (owner request of 2026-11-29), then ⋮ More, which never leaves and never
+ * shrinks. In [available] width only so many buttons fit: the rest are left out of the row, and More lists them
+ * (review of 2026-12-03, where nine buttons in a portrait window squeezed More to nothing).
+ */
 @Composable
-private fun IconRow(session: PlayerSession, ui: PlayerUiState, actions: PlayerActions, modifier: Modifier = Modifier) {
+private fun IconRow(
+    session: PlayerSession,
+    ui: PlayerUiState,
+    actions: PlayerActions,
+    available: Dp,
+    modifier: Modifier = Modifier,
+) {
     val state = session.state
-    val buttons = state.settings.playerButtonRow().filter { it.availableFor(state) }
+    val wanted = state.settings.playerButtonRow().filter { it.availableFor(state) }
+    val split = ButtonRow.split(wanted, available.value, RowIconSize.value, (RowPadding * 2).value)
+    val buttons = split.shown
+    LaunchedEffect(split.overflow) { ui.overflowButtons = split.overflow }
     GlassSurface(GlassKind.Control, FrameShapes.Chip, modifier = modifier.blurRegion(ui, "icons"), blur = false) {
-        Row(Modifier.padding(horizontal = FrameSpacing.S4)) {
+        Row(Modifier.padding(horizontal = RowPadding)) {
             buttons.forEach { button ->
                 RowIcon(button.iconFor(state), button.label) { runButton(button, session, ui, actions) }
             }

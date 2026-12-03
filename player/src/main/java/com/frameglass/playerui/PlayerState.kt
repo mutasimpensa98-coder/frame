@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.media3.common.text.Cue
 import com.frameglass.data.api.AppSettings
 import com.frameglass.data.api.PlayQueue
+import com.frameglass.data.api.PlayerButton
 import com.frameglass.data.api.PlaybackItem
 import com.frameglass.data.api.RepeatMode
 import com.frameglass.data.api.SkipSegment
@@ -234,6 +235,12 @@ internal class PlayerUiState {
 
     /** Control clusters in window pixels, filled only while [VideoBlurHook.ENABLED] is on. */
     val blurRects = mutableStateMapOf<String, Rect>()
+
+    /**
+     * The owner's buttons the lower row had no room for at its last layout. More lists them, so a narrow window
+     * hides nothing. Kept here because the row is not drawn while More is open.
+     */
+    var overflowButtons by mutableStateOf(emptyList<PlayerButton>())
 
     var introStartMs by mutableStateOf<Long?>(null)
     var introEndMs by mutableStateOf<Long?>(null)

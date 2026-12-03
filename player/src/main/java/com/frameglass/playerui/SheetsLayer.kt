@@ -829,8 +829,11 @@ private fun EpisodesSheet(session: PlayerSession, ui: PlayerUiState) {
 @Composable
 private fun MoreSheet(session: PlayerSession, ui: PlayerUiState, actions: PlayerActions) {
     val state = session.state
-    // Buttons the owner took off the row stay one tap away here (owner request of 2026-11-29).
-    PlayerButtons.inMore(state.settings.playerButtons).filter { it.availableFor(state) }.forEach { button ->
+    // Buttons the owner took off the row stay one tap away here (owner request of 2026-11-29), and so do the ones
+    // a narrow window had no room for in the row.
+    val stored = state.settings.playerButtons
+    val rows = ButtonRow.moreRows(PlayerButtons.order(stored), PlayerButtons.parse(stored), ui.overflowButtons) { it.alwaysInMore }
+    rows.filter { it.availableFor(state) }.forEach { button ->
         GlassRow(
             text = stringResource(button.label),
             supporting = when (button) {

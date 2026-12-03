@@ -121,6 +121,41 @@ internal object AfterEndRules {
 }
 
 /**
+ * The player's lower row on a narrow window (review of 2026-12-03). ⋮ More is the only way to Info, Set intro and
+ * Mark watched, so it always keeps its full size, and the owner's buttons take the room that is left, in the
+ * owner's order. The ones that do not fit are not squeezed: they leave the row and become rows of More, so nothing
+ * the player can do is ever out of reach.
+ */
+internal object ButtonRow {
+    /** The buttons the row shows, and those More lists because the row had no room for them. */
+    data class Split<T>(val shown: List<T>, val overflow: List<T>)
+
+    /**
+     * How many of the owner's buttons fit in [width] beside More. Every button, More among them, is [buttonSize]
+     * wide, and [padding] is what the row's own ends take together. All in the same unit.
+     */
+    fun capacity(width: Float, buttonSize: Float, padding: Float): Int {
+        if (buttonSize <= 0f) return 0
+        val afterMore = width - padding - buttonSize
+        return if (afterMore <= 0f) 0 else (afterMore / buttonSize).toInt()
+    }
+
+    /** The first buttons of [buttons] that fit, in order, and the rest for More. */
+    fun <T> split(buttons: List<T>, width: Float, buttonSize: Float, padding: Float): Split<T> {
+        val room = capacity(width, buttonSize, padding).coerceAtMost(buttons.size)
+        return Split(buttons.take(room), buttons.drop(room))
+    }
+
+    /**
+     * The buttons More lists as rows of their own, in the owner's order: those that are off, as before, and those
+     * that are on and found no room in the row ([overflow]). A button that always was a row of More is left out,
+     * because More lists it anyway.
+     */
+    fun <T> moreRows(order: List<T>, on: Collection<T>, overflow: Collection<T>, alwaysInMore: (T) -> Boolean): List<T> =
+        order.filter { (it !in on || it in overflow) && !alwaysInMore(it) }
+}
+
+/**
  * «وضوح الأزرار فوق فيديو HDR»: on Android 15 and later the HDR headroom of the video is held low while controls or
  * a sheet are over it, so white text and icons are not dimmed beside bright highlights, as the Android Developers
  * blog of September 2025 advises (about 2x for a mixed scene). With the video alone there is no limit.
