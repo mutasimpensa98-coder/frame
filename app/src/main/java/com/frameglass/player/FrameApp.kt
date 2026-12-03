@@ -55,6 +55,10 @@ class FrameApp : Application(), FrameServicesOwner, SingletonImageLoader.Factory
     /** The sites line under the online subtitle results opens the keys page through this. */
     override fun subtitleKeysIntent(context: Context): Intent = AppLinks.subtitleKeys(context)
 
+    /** The delete offer at the end of a video opens the app's own confirmation through this. */
+    override fun deleteFileIntent(context: Context, fileRowId: Long, name: String): Intent =
+        AppLinks.deleteFile(context, fileRowId, name)
+
     // The service loader stays off, so Coil cannot build its own client outside the allow-list. Only the
     // Fix match choices load over the network, and Coil keeps nothing from TMDB on disk (F-M11).
     override fun newImageLoader(context: PlatformContext): ImageLoader =

@@ -773,4 +773,39 @@
         <item>خ</item>
         <item>ج</item>
     </string-array>
+
+    <!-- Player plus (owner requests of 2026-11-29) -->
+    <string name="app_settings_player_buttons">أزرار المشغّل</string>
+    <string name="app_player_buttons_hint">اختر الأزرار تحت الفيديو وترتيبها</string>
+    <string name="app_player_buttons_section">الأزرار</string>
+    <string name="app_player_buttons_note">اسحب الزر من مقبضه لتغيير مكانه. التشغيل وشريط التقديم والرجوع والقفل و⋮ تبقى دائمًا. الزر المتوقف تجده في قائمة ⋮ داخل المشغّل.</string>
+    <string name="app_button_subtitles">الترجمة</string>
+    <string name="app_button_subtitles_hint">المسارات والشكل والبحث أونلاين</string>
+    <string name="app_button_audio">الصوت</string>
+    <string name="app_button_audio_hint">المسارات والتأخير والمعادل الصوتي</string>
+    <string name="app_button_speed">السرعة</string>
+    <string name="app_button_speed_hint">سرعة التشغيل</string>
+    <string name="app_button_fit">حجم الصورة</string>
+    <string name="app_button_fit_hint">ملاءمة، ملء، 16:9، 4:3 وقص</string>
+    <string name="app_button_episodes">الحلقات</string>
+    <string name="app_button_episodes_hint">يظهر في المسلسلات فقط</string>
+    <string name="app_button_screenshot">لقطة شاشة</string>
+    <string name="app_button_screenshot_hint">يحفظ الإطار المعروض. لا يعمل في المجلد الخاص.</string>
+    <string name="app_button_sleep">مؤقت النوم</string>
+    <string name="app_button_sleep_hint">يوقف التشغيل بعد مدة</string>
+    <string name="app_button_abloop">تكرار مقطع (A-B)</string>
+    <string name="app_button_abloop_hint">يكرر جزءًا من الفيديو</string>
+    <string name="app_button_rotate">تدوير الشاشة</string>
+    <string name="app_button_rotate_hint">يبدّل بين الوضع الأفقي والعمودي</string>
+    <string name="app_after_end">بعد انتهاء الفيديو</string>
+    <string name="app_after_end_hint">الحذف يطلب تأكيدك دائمًا، ولا يشمل المجلد الخاص.</string>
+    <string name="app_after_end_nothing">لا شيء</string>
+    <string name="app_after_end_next">تشغيل التالي</string>
+    <string name="app_after_end_delete">اقتراح حذف الملف</string>
+    <string name="app_keep_boost">الإبقاء على رفع الصوت</string>
+    <string name="app_keep_boost_hint" formatted="false">داخل المشغّل، اسحب لأعلى بعد أقصى صوت لترفعه حتى 200%. عند إيقاف هذا الخيار يبدأ كل فيديو من 100%.</string>
+    <string name="app_even_loudness">توحيد مستوى الصوت</string>
+    <string name="app_even_loudness_hint">يستخدم ضبط مستوى الصوت في الهاتف للمسارات التي تحمل بيانات مستوى الصوت. يُطبَّق من الفيديو التالي.</string>
+    <string name="app_equaliser">المعادل الصوتي</string>
+    <string name="app_equaliser_hint">لكل الفيديوهات. الإعدادات الجاهزة والترددات في قائمة الصوت داخل المشغّل.</string>
 </resources>
