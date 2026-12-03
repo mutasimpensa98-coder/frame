@@ -105,6 +105,11 @@ private object Prefs {
     val foldersMode = stringPreferencesKey(LayoutKeys.FOLDERS_MODE)
     val libraryChips = stringPreferencesKey(LayoutKeys.LIBRARY_CHIPS)
     // ---- End of library layout. ----
+
+    // ---- Updates (owner request of 2026-11-29). One key; keep this block whole. ----
+    /** Absent until the owner moves the switch: the automatic check is on. */
+    val updateAutoCheck = booleanPreferencesKey("updateAutoCheck")
+    // ---- End of updates. ----
 }
 
 /** The preference names of the library layout. A name never changes once a build has shipped with it. */
@@ -125,7 +130,21 @@ internal object ViewKeys {
 
 /** How AppSettings is laid out in the preferences file. Pure, so a round trip is tested without a phone. */
 internal object SettingsPrefs {
-    fun read(p: Preferences): AppSettings = readLibraryLayout(p, readBar(p, readViews(p, readBase(p))))
+    fun read(p: Preferences): AppSettings = readUpdates(p, readLibraryLayout(p, readBar(p, readViews(p, readBase(p)))))
+
+    // ---- Updates (owner request of 2026-11-29): read and written apart from the lists below. ----
+    private fun readUpdates(p: Preferences, s: AppSettings): AppSettings =
+        s.copy(updateAutoCheck = p[Prefs.updateAutoCheck] ?: AppSettings().updateAutoCheck)
+
+    /** Written only once it differs from the default, so a file the owner never changed keeps no key for it. */
+    private fun writeUpdates(p: MutablePreferences, s: AppSettings) {
+        if (s.updateAutoCheck == AppSettings().updateAutoCheck) {
+            p.remove(Prefs.updateAutoCheck)
+        } else {
+            p[Prefs.updateAutoCheck] = s.updateAutoCheck
+        }
+    }
+    // ---- End of updates. ----
 
     // ---- View sizes (owner request of 2026-11-21): read and written apart from the lists below. ----
     private fun readViews(p: Preferences, s: AppSettings): AppSettings =
@@ -249,6 +268,7 @@ internal object SettingsPrefs {
         writeViews(p, s)
         writeBar(p, s)
         writeLibraryLayout(p, s)
+        writeUpdates(p, s)
     }
 }
 
