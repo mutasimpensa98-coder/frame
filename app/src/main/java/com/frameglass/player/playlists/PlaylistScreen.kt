@@ -142,9 +142,14 @@ internal fun PlaylistScreen(id: Long) {
     val list = rememberLazyListState()
     val rename = rememberGlassSheetState()
     val delete = rememberGlassSheetState()
-    // A list deleted from here, or from another page, has no page left to show.
+    // A list deleted from here, or from another page, has no page left to show. The page leaves once: a second
+    // answer while it fades out must not take the page under it along.
+    var left by remember { mutableStateOf(false) }
     LaunchedEffect(loaded) {
-        if (loaded != null && loaded?.view == null) navigator.back()
+        if (loaded != null && loaded?.view == null && !left) {
+            left = true
+            navigator.back()
+        }
     }
     val top = statusInset() + FrameSizes.TopBarHeight
     val bottom = navigationInset() + FrameSpacing.S24
