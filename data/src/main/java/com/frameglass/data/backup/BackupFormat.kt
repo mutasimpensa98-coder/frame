@@ -108,10 +108,21 @@ internal data class BackupSettings(
     val foldersMode: String? = null,
     val libraryChips: List<String>? = null,
     // ---- End of library layout. ----
+    // ---- Updates (owner request of 2026-11-29). One field; keep this block whole. ----
+    /** The automatic update check. Null in a backup written before it, which keeps what the phone holds. */
+    val updateAutoCheck: Boolean? = null,
+    // ---- End of updates. ----
 ) {
     /** [current] is what the phone holds now, for the fields an older backup does not have. */
     fun toAppSettings(fontExists: Boolean, current: AppSettings) =
-        withLibraryLayout(withBar(withViews(base(fontExists, current), current), current), current)
+        withUpdates(withLibraryLayout(withBar(withViews(base(fontExists, current), current), current), current), current)
+
+    // ---- Updates (owner request of 2026-11-29): restored and saved apart from the lists below. ----
+    private fun withUpdates(restored: AppSettings, current: AppSettings): AppSettings =
+        restored.copy(updateAutoCheck = updateAutoCheck ?: current.updateAutoCheck)
+
+    private fun updatesOf(s: AppSettings) = copy(updateAutoCheck = s.updateAutoCheck)
+    // ---- End of updates. ----
 
     // ---- Library layout (owner requests of 2026-11-22): restored and saved apart from the lists below. ----
     private fun withLibraryLayout(restored: AppSettings, current: AppSettings): AppSettings = restored.copy(
@@ -205,7 +216,7 @@ internal data class BackupSettings(
             s.sendFileHash, s.vaultLockSeconds, s.cinemaMode, s.tmdbEnabled, s.imdbEnabled, s.autoSubtitles.name,
             s.hideUnseenStills, s.theme.name, s.followSystem, s.customHue, s.customShade, s.customSurface,
             s.customAccent,
-        ).viewsOf(s).barOf(s).libraryLayoutOf(s)
+        ).viewsOf(s).barOf(s).libraryLayoutOf(s).updatesOf(s)
     }
 }
 

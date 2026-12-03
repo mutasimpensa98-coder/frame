@@ -170,7 +170,7 @@
     <string name="app_subtitle_font_pick">اختيار ملف خط</string>
 
     <string name="app_online">الميزات المتصلة</string>
-    <string name="app_online_hint">أوقفها لمنع كل اتصال بالإنترنت. تبقى المكتبة والتشغيل كما هما.</string>
+    <string name="app_online_hint">أوقفها لمنع كل اتصال بالإنترنت ما عدا فحص التحديثات، وله مفتاحه في «حول التطبيق». تبقى المكتبة والتشغيل كما هما.</string>
     <string name="app_key_tmdb">مفتاح ⁦TMDB⁩</string>
     <string name="app_key_tmdb_hint">يضيف الأغلفة والقصص وطاقم التمثيل والتقييمات. بدونه يعمل فريم مشغلًا محليًا كاملًا.</string>
     <string name="app_tmdb_server">عنوان ⁦TMDB⁩</string>
@@ -206,10 +206,52 @@
     <string name="app_restore_done">تمت الاستعادة</string>
     <string name="app_restore_failed">تعذّرت استعادة هذا الملف</string>
 
-    <string name="app_about_hint">إشعار ⁦TMDB⁩ والتراخيص</string>
+    <string name="app_about_hint">التحديثات وإشعار ⁦TMDB⁩ والتراخيص</string>
     <string name="app_about_title">حول التطبيق</string>
     <string name="app_version">الإصدار %1$s</string>
     <string name="app_about_developer">تطوير: %1$s</string>
+    <!-- Updates (owner request of 2026-11-29). Keep this block whole. -->
+    <string name="app_updates_title">التحديثات</string>
+    <string name="app_updates_installed">المثبّت: %1$s</string>
+    <string name="app_updates_checked">آخر فحص: %1$s</string>
+    <string name="app_updates_never">لم يُفحص بعد</string>
+    <string name="app_updates_latest">عندك أحدث إصدار</string>
+    <string name="app_updates_available">الإصدار %1$s متوفر</string>
+    <string name="app_updates_facts">نُشر %1$s · %2$s</string>
+    <string name="app_updates_offline">تعذّر الوصول إلى ⁦GitHub⁩. تأكد من الاتصال وحاول مرة أخرى.</string>
+    <string name="app_updates_rate_limited">طلب ⁦GitHub⁩ الانتظار. حاول بعد ساعة.</string>
+    <string name="app_updates_failed">تعذّر الفحص. حاول لاحقًا.</string>
+    <string name="app_updates_checking">جارٍ الفحص…</string>
+    <string name="app_updates_check_now">افحص الآن</string>
+    <string name="app_updates_update">حدّث</string>
+    <string name="app_updates_later">لاحقًا</string>
+    <string name="app_updates_skip">تخطَّ هذا الإصدار</string>
+    <string name="app_updates_skipped">تخطيت هذا الإصدار. زر «حدّث» ما زال يثبّته.</string>
+    <string name="app_updates_downloading">جارٍ التنزيل: %1$s من %2$s</string>
+    <string name="app_updates_downloading_plain">جارٍ التنزيل: %1$s</string>
+    <string name="app_updates_cancel">إلغاء</string>
+    <string name="app_updates_verifying">جارٍ فحص الملف…</string>
+    <string name="app_updates_installing">أندرويد يطلب منك تأكيد التحديث. مكتبتك وتقدّم المشاهدة والإعدادات تبقى كما هي.</string>
+    <string name="app_updates_install">ثبّت</string>
+    <string name="app_updates_permission">ليحدّث فريم نفسه، يحتاج إذن أندرويد بتثبيت التطبيقات. يُطلب مرة واحدة ويُستعمل لتحديثات فريم فقط.</string>
+    <string name="app_updates_permission_open">اسمح</string>
+    <string name="app_updates_auto">ابحث عن التحديثات تلقائيًا</string>
+    <string name="app_updates_auto_hint">مرة في اليوم عند فتح فريم. يسأل ⁦GitHub⁩ عن أحدث إصدار فقط ولا يرسل شيئًا عن مكتبتك، لذلك يعمل حتى والميزات المتصلة متوقفة. لا يُنزَّل شيء قبل أن تضغط «حدّث».</string>
+    <string name="app_updates_whats_new">الجديد في %1$s</string>
+    <string name="app_updates_all_versions">كل الإصدارات على ⁦GitHub⁩</string>
+    <string name="app_updates_badge">إصدار جديد</string>
+    <string name="app_updates_notice_title">إصدار جديد من فريم</string>
+    <string name="app_updates_no_browser">لا يوجد تطبيق يفتح هذه الصفحة</string>
+    <string name="app_updates_ok">حسنًا</string>
+    <string name="app_update_error_download">لم يكتمل التنزيل. لم يتغيّر شيء.</string>
+    <string name="app_update_error_no_apk">هذا الإصدار ليس فيه ملف ⁦APK⁩ للتثبيت.</string>
+    <string name="app_update_error_not_apk">الملف المنزَّل ليس تطبيقًا. حُذف ولم يُثبَّت شيء.</string>
+    <string name="app_update_error_other_app">الملف المنزَّل تطبيق آخر. حُذف ولم يُثبَّت شيء.</string>
+    <string name="app_update_error_not_newer">الملف المنزَّل ليس أحدث من هذا الإصدار. حُذف ولم يُثبَّت شيء.</string>
+    <string name="app_update_error_other_signer">الملف المنزَّل غير موقَّع بمفتاح فريم. حُذف ولم يُثبَّت شيء.</string>
+    <string name="app_update_error_incomplete">الملف المنزَّل ناقص. حُذف ولم يُثبَّت شيء.</string>
+    <string name="app_update_error_install">لم يثبّت أندرويد التحديث. بقي التطبيق كما كان.</string>
+    <!-- End of updates. -->
     <string name="app_tmdb_notice_translation">يستخدم هذا التطبيق خدمة TMDB وواجهاتها البرمجية، لكن TMDB لا تؤيده ولا تعتمده ولا توافق عليه بأي شكل.</string>
     <string name="app_tmdb_logo">شعار ⁦TMDB⁩</string>
     <string name="app_imdb_statement">هذا التطبيق غير مرتبط بـ ⁦IMDb⁩.</string>

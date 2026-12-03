@@ -459,6 +459,13 @@ data class AppSettings(
     /** The order of the filter chips of Library. Null until a chip is moved, which shows ChipOrder.DEFAULT. */
     val libraryChips: List<LibraryFilter>? = null,
     // ---- End of library layout. ----
+    // ---- Updates (owner request of 2026-11-29). One field; keep this block whole; see ApiUpdates.kt. ----
+    /**
+     * Look for a new version on GitHub once a day when the app opens. On by default. It has its own switch and not
+     * Online features, because it sends nothing about the library. "Check now" works with it off.
+     */
+    val updateAutoCheck: Boolean = true,
+    // ---- End of updates. ----
 )
 
 interface SettingsRepository {

@@ -259,3 +259,17 @@ The owner asked to drag the main bar between its icons with one finger («سحب
 Four things are the builder's reading and wait for the owner: that a drag past the end of the hero or of a row changes the tab at all, that a far tab cuts in behind a fade instead of sliding across the tabs between, that Library shows Settings as a row of its menu and not as a fifth button, and that the tabs do not swipe while a search is open. They are in `NEXT.md` section 5.
 
 Nothing of this has been seen on a phone. `STATUS.md` says what was tested and what was only reasoned.
+
+## 2026-11-29: updates from inside the app
+
+The owner asked for «التحديث التلقائي بإذن المستخدم فور توفر تحديث جديد، وقسم في الإعدادات (حول) ليعرف المستخدم التحديثات أو توفرها». Started on 2026-12-03 on branch `updates`. This changes the brief as follows.
+
+- **Section 4.10 gains one permission, `REQUEST_INSTALL_PACKAGES`.** Frame hands a downloaded APK to Android's `PackageInstaller` as an update of itself. Android still shows its own install screen, and "Install unknown apps" must be on for Frame; when it is off the app says why and opens that switch. A receiver that is not exported hears the installer's answer.
+- **R2 and section 4.9: one new host, `api.github.com`, for update calls only.** An update call is tagged in the one HTTP client and may reach only `api.github.com` and `github.com` under `/repos/mutasimpensa98-coder/frame/` and `/mutasimpensa98-coder/frame/releases/`, and the two asset hosts GitHub redirects to. No other call reaches `api.github.com`. It sends a plain User-Agent, no key and nothing about the phone or the library.
+- **R2, "Online features turns off every network call": the update check is the one exception.** It has its own switch, «ابحث عن التحديثات تلقائيًا», on by default, on Settings › About, and "Check now" works with it off. The Online features hint says so. The reason: the check sends nothing about the library, and an owner who turns Online off must still hear about a fix.
+- **When it checks.** At most once a day when the app opens (no background job), and on "Check now". A start with no connection tries again on the next start; GitHub's limit waits a day.
+- **Nothing downloads or installs before the owner taps «حدّث».** A notice shows once per new version, with «حدّث», «لاحقًا» and «تخطَّ هذا الإصدار»; About names the new version on its row. A skipped version asks no more, and a newer one does.
+- **The APK is checked before Android sees it.** Its size must match GitHub's, it must read as `com.frameglass.player`, with a higher versionCode than the installed build and the same signing certificate (SHA-256). Any failure deletes it and installs nothing. Old downloads are deleted at each start. The test build `com.frameglass.player.qa` never checks.
+- The settings file gains one key, `updateAutoCheck`, written only when the switch is off; the backup gains one field that an older backup does not have. The memory of the last check lives in `noBackupFilesDir/updates.json`, outside backups. No schema change, no dependency.
+
+Nothing of this has been seen on a phone: the install flow in particular.

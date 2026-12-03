@@ -60,7 +60,7 @@ private val OflTexts = listOf(
     "fonts/OFL-NotoNaskhArabic.txt",
 )
 
-/** F-M12: the app logo first, then the TMDB notice, the IMDb statement and the licences. */
+/** F-M12: the app logo first, then updates, the TMDB notice, the IMDb statement and the licences. */
 @Composable
 internal fun AboutScreen() {
     val context = LocalContext.current
@@ -102,6 +102,8 @@ internal fun AboutScreen() {
                     style = FrameType.Body,
                     color = FrameColors.White,
                 )
+                // Owner request of 2026-11-29: the installed version, new versions and their notes.
+                UpdatesCard()
                 AboutCard {
                     TmdbLogo(stringResource(R.string.app_tmdb_logo), TmdbLogoHeight)
                     Text(
@@ -141,7 +143,7 @@ internal fun AboutScreen() {
 }
 
 @Composable
-private fun AboutCard(content: @Composable () -> Unit) {
+internal fun AboutCard(content: @Composable () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()

@@ -172,7 +172,7 @@
     <string name="app_subtitle_font_pick">Choose a font file</string>
 
     <string name="app_online">Online features</string>
-    <string name="app_online_hint">Turn off to stop every network call. The library and playback keep working.</string>
+    <string name="app_online_hint">Turn off to stop every network call except the update check, which has its own switch in About. The library and playback keep working.</string>
     <string name="app_key_tmdb">TMDB key</string>
     <string name="app_key_tmdb_hint">Adds covers, plots, cast and ratings. Without it, Frame still works as a local player.</string>
     <string name="app_tmdb_server">TMDB address</string>
@@ -209,10 +209,52 @@
     <string name="app_restore_done">Restored</string>
     <string name="app_restore_failed">This file could not be restored</string>
 
-    <string name="app_about_hint">TMDB notice and licences</string>
+    <string name="app_about_hint">Updates, TMDB notice and licences</string>
     <string name="app_about_title">About</string>
     <string name="app_version">Version %1$s</string>
     <string name="app_about_developer">Developed by %1$s</string>
+    <!-- Updates (owner request of 2026-11-29). Keep this block whole. -->
+    <string name="app_updates_title">Updates</string>
+    <string name="app_updates_installed">Installed: %1$s</string>
+    <string name="app_updates_checked">Last checked %1$s</string>
+    <string name="app_updates_never">Not checked yet</string>
+    <string name="app_updates_latest">You have the latest version</string>
+    <string name="app_updates_available">Version %1$s is available</string>
+    <string name="app_updates_facts">Published %1$s · %2$s</string>
+    <string name="app_updates_offline">Could not reach GitHub. Check the connection and try again.</string>
+    <string name="app_updates_rate_limited">GitHub asked to wait. Try again in an hour.</string>
+    <string name="app_updates_failed">The check did not work. Try again later.</string>
+    <string name="app_updates_checking">Checking…</string>
+    <string name="app_updates_check_now">Check now</string>
+    <string name="app_updates_update">Update</string>
+    <string name="app_updates_later">Later</string>
+    <string name="app_updates_skip">Skip this version</string>
+    <string name="app_updates_skipped">You skipped this version. Update still installs it.</string>
+    <string name="app_updates_downloading">Downloading %1$s of %2$s</string>
+    <string name="app_updates_downloading_plain">Downloading %1$s</string>
+    <string name="app_updates_cancel">Cancel</string>
+    <string name="app_updates_verifying">Checking the file…</string>
+    <string name="app_updates_installing">Android asks you to confirm the update. Your library, progress and settings stay.</string>
+    <string name="app_updates_install">Install</string>
+    <string name="app_updates_permission">To update itself, Frame needs Android\'s permission to install apps. It is asked once and used only for Frame\'s own updates.</string>
+    <string name="app_updates_permission_open">Allow</string>
+    <string name="app_updates_auto">Check for updates automatically</string>
+    <string name="app_updates_auto_hint">Once a day when you open Frame. It only asks GitHub for the newest version and sends nothing about your library, so it works even while Online features is off. Nothing downloads until you tap Update.</string>
+    <string name="app_updates_whats_new">New in %1$s</string>
+    <string name="app_updates_all_versions">All versions on GitHub</string>
+    <string name="app_updates_badge">New version</string>
+    <string name="app_updates_notice_title">A new version of Frame</string>
+    <string name="app_updates_no_browser">No app can open this page</string>
+    <string name="app_updates_ok">OK</string>
+    <string name="app_update_error_download">The download did not finish. Nothing was changed.</string>
+    <string name="app_update_error_no_apk">This version has no APK to install.</string>
+    <string name="app_update_error_not_apk">The downloaded file is not an app. It was deleted and nothing was installed.</string>
+    <string name="app_update_error_other_app">The downloaded file is another app. It was deleted and nothing was installed.</string>
+    <string name="app_update_error_not_newer">The downloaded file is not newer than this version. It was deleted and nothing was installed.</string>
+    <string name="app_update_error_other_signer">The downloaded file is not signed with Frame\'s key. It was deleted and nothing was installed.</string>
+    <string name="app_update_error_incomplete">The downloaded file is incomplete. It was deleted and nothing was installed.</string>
+    <string name="app_update_error_install">Android did not install the update. The app stays as it was.</string>
+    <!-- End of updates. -->
     <string name="app_tmdb_notice" translatable="false">This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</string>
     <string name="app_tmdb_notice_translation"></string>
     <string name="app_tmdb_logo">TMDB logo</string>
