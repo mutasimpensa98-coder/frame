@@ -710,7 +710,7 @@
     <string name="app_save_row_name">Row name</string>
     <string name="app_save_row_action">Save row</string>
     <string name="app_settings_home_rows">Home rows</string>
-    <string name="app_settings_home_rows_hint">Choose Home's rows and their order</string>
+    <string name="app_settings_home_rows_hint">Choose which rows Home shows, and their order</string>
     <string name="app_home_rows_section">Rows under the big picture</string>
     <string name="app_home_rows_note">Drag a row by its handle to change its place. The big picture always stays on top. A row with nothing to show stays hidden.</string>
     <string name="app_home_rows_auto">Let Home choose</string>

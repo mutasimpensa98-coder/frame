@@ -16,7 +16,7 @@ import com.frameglass.data.api.MediaEntryKind
 internal data class ArtRef(val key: String? = null, val path: String? = null)
 
 /** The pages opened from the main Settings list that hold only settings. */
-internal enum class SettingsTopic { APPEARANCE, LANGUAGE, LIBRARY, PLAYBACK, SUBTITLES, ONLINE, BACKUP, BAR }
+internal enum class SettingsTopic { APPEARANCE, LANGUAGE, LIBRARY, PLAYBACK, SUBTITLES, ONLINE, BACKUP, BAR, HOME_ROWS }
 
 internal sealed interface Route {
     data object Onboarding : Route
