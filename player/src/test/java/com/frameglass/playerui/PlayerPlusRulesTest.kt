@@ -58,6 +58,56 @@ class PlayerPlusRulesTest {
         assertEquals(2f, VolumeBoost.forNewVideo(5f, keep = true), 0f)
     }
 
+    @Test
+    fun theBoostStandsOnlyOnTopOfFullVolume() {
+        // Review of 2026-12-03: a volume-down by the hardware keys left +10 dB on with nothing on screen to show it.
+        assertEquals(2f, VolumeBoost.atVolume(2f, systemAtMax = true), 0f)
+        assertEquals(1f, VolumeBoost.atVolume(2f, systemAtMax = false), 0f)
+        assertEquals(1f, VolumeBoost.atVolume(1.3f, systemAtMax = false), 0f)
+        assertEquals(1f, VolumeBoost.atVolume(1f, systemAtMax = false), 0f)
+        assertEquals(1f, VolumeBoost.atVolume(0.2f, systemAtMax = true), 0f)
+        assertEquals(2f, VolumeBoost.atVolume(7f, systemAtMax = true), 0f)
+        assertEquals(0, VolumeBoost.gainMb(VolumeBoost.atVolume(2f, systemAtMax = false)))
+    }
+
+    @Test
+    fun aKeptBoostIsNotCarriedToAVideoStartedBelowFullVolume() {
+        val kept = VolumeBoost.forNewVideo(1.8f, keep = true)
+        assertEquals(1.8f, VolumeBoost.atVolume(kept, systemAtMax = true), 0f)
+        assertEquals(1f, VolumeBoost.atVolume(kept, systemAtMax = false), 0f)
+    }
+
+    @Test
+    fun theBoostDoesNotFollowTheSoundToAnotherOutput() {
+        val speaker = setOf(2)
+        val withHeadphones = setOf(2, 31)
+        // Plugged in and taken away both reset it, whatever "keep the boost" says.
+        assertEquals(1f, VolumeBoost.afterRouteChange(2f, speaker, withHeadphones), 0f)
+        assertEquals(1f, VolumeBoost.afterRouteChange(1.4f, withHeadphones, speaker), 0f)
+        assertEquals(1.4f, VolumeBoost.afterRouteChange(1.4f, speaker, speaker), 0f)
+        // The first read of the outputs is no change.
+        assertEquals(1.4f, VolumeBoost.afterRouteChange(1.4f, null, withHeadphones), 0f)
+        assertEquals(1f, VolumeBoost.afterRouteChange(1f, speaker, withHeadphones), 0f)
+    }
+
+    @Test
+    fun aSwipeUpNeverStartsByLoweringTheSound() {
+        // Below full volume the swipe starts at the volume itself, with no boost to drop on its first movement.
+        for (system in listOf(0f, 0.4f, 14f / 15f)) {
+            val start = VolumeBoost.swipeStart(system, VolumeBoost.atVolume(2f, systemAtMax = false))
+            assertEquals(system, start, 0f)
+            for (step in listOf(0.001f, 0.05f, 0.3f)) {
+                assertTrue(VolumeBoost.levelOf(start + step) >= VolumeBoost.levelOf(start))
+                assertEquals(1f, VolumeBoost.boostOf(VolumeBoost.levelOf(start)), 0f)
+            }
+        }
+        // At full volume it picks up the boost that stands, so moving up goes on from it.
+        assertEquals(VolumeBoost.rawOf(1.5f), VolumeBoost.swipeStart(1f, 1.5f), 0f)
+        assertEquals(1.5f, VolumeBoost.levelOf(VolumeBoost.swipeStart(1f, 1.5f)), 1e-6f)
+        assertTrue(VolumeBoost.levelOf(VolumeBoost.swipeStart(1f, 1.5f) + 0.1f) > 1.5f)
+        assertEquals(0f, VolumeBoost.swipeStart(-0.2f, 1f), 0f)
+    }
+
     private fun item(private: Boolean = false, fileRowId: Long? = 7L, uri: String = "/storage/emulated/0/Movies/Some Film.mkv") =
         PlaybackItem(
             ref = PlayRef(fileRowId = fileRowId), playableKey = "k", fileRowId = fileRowId, titleId = null, uri = uri,

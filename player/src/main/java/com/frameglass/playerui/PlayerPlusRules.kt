@@ -47,6 +47,27 @@ internal object VolumeBoost {
     /** The boost to start a new video with. */
     fun forNewVideo(current: Float, keep: Boolean): Float = if (keep) current.coerceIn(1f, MAX) else 1f
 
+    /**
+     * The boost that may stand at this system volume (review of 2026-12-03). It exists only on top of full volume:
+     * once the volume is lower, by the hardware keys or any other way, a gain left on would make every step of the
+     * system volume louder than it says, with nothing on screen to show why.
+     */
+    fun atVolume(boost: Float, systemAtMax: Boolean): Float = if (systemAtMax) boost.coerceIn(1f, MAX) else 1f
+
+    /**
+     * The boost after the sound moved to another output: headphones or a Bluetooth speaker plugged in or taken
+     * away. It goes back to 100 % whatever "keep the boost" says, because +10 dB chosen for the phone's speaker is
+     * not something to wake up to in the ears. [before] is null until the outputs were read once, which is no change.
+     */
+    fun afterRouteChange(boost: Float, before: Set<Int>?, now: Set<Int>): Float =
+        if (before != null && before != now) 1f else boost
+
+    /**
+     * Where the finger starts a volume swipe. Below full volume there is no boost to pick up, so the swipe starts
+     * at the volume itself and its first movement up can only make the sound louder.
+     */
+    fun swipeStart(systemLevel: Float, boost: Float): Float = if (systemLevel >= 1f) rawOf(boost) else systemLevel.coerceAtLeast(0f)
+
     /** 100 to 200, as the indicator shows it. */
     fun percent(level: Float): Int = (level * 100f).roundToInt()
 }

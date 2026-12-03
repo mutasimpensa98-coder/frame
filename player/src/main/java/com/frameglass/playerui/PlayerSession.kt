@@ -208,6 +208,11 @@ internal class PlayerSession(context: Context) {
     private var equaliserSent: EqualiserRequest? = null
     private var equaliserSentOnce = false
 
+    /** The outputs the sound could go to when they were last read, by device id. Null until the first read. */
+    private var outputs: Set<Int>? = null
+
+    private val volumeWatch = VolumeWatch(app) { syncBoostWithVolume() }
+
     /** The queue last moved backwards, so a video found gone on the way is skipped in that direction. */
     private var queueBackwards = false
 
@@ -287,6 +292,7 @@ internal class PlayerSession(context: Context) {
         player.addListener(playerListener)
         player.addAnalyticsListener(analytics)
         audioManager.registerAudioDeviceCallback(deviceCallback, Handler(Looper.getMainLooper()))
+        volumeWatch.start()
         refreshAudioRoute()
         main.launch { services.settings.settings.collect { applySettings(it) } }
         main.launch { services.subtitles.available.collect { state.onlineAvailable = it } }
@@ -1746,11 +1752,25 @@ internal class PlayerSession(context: Context) {
         publishEqualiser()
     }
 
-    /** [boost] is 1 for none up to 2 for 200 %. The volume swipe sets it past the top of the system volume. */
+    private fun systemVolumeAtMax(): Boolean =
+        audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) >= audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+
+    /**
+     * [boost] is 1 for none up to 2 for 200 %. The volume swipe sets it past the top of the system volume, and it
+     * stands only there: asked for at a lower volume, as a kept boost is when a new video starts, it is 100 %.
+     */
     fun setBoost(boost: Float) {
-        val value = boost.coerceIn(1f, VolumeBoost.MAX)
+        val value = VolumeBoost.atVolume(boost, systemVolumeAtMax())
         state.boost = value
         engine.effects.setBoost(VolumeBoost.gainMb(value))
+    }
+
+    /**
+     * The system volume may have changed. A boost left standing below full volume is cleared at once, whoever
+     * lowered the volume. Called by [VolumeWatch], and by the volume swipe before it reads the boost.
+     */
+    fun syncBoostWithVolume() {
+        if (state.boost > 1f) setBoost(state.boost)
     }
 
     private fun applyEqualiser(settings: AppSettings) {
@@ -1826,6 +1846,11 @@ internal class PlayerSession(context: Context) {
 
     /** F-P10: each Bluetooth device keeps its own delay. The phone speaker keeps none. */
     private fun refreshAudioRoute() {
+        // Headphones or a speaker came or went: the boost does not follow the sound to another output.
+        val now = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).mapTo(HashSet()) { it.id }
+        val boost = VolumeBoost.afterRouteChange(state.boost, outputs, now)
+        outputs = now
+        if (boost != state.boost) setBoost(boost)
         // The phone's loudness controller may write its own values for the new output; the stronger ones go back on.
         routeJob?.cancel()
         routeJob = main.launch {
@@ -1976,6 +2001,7 @@ internal class PlayerSession(context: Context) {
         close()
         second.release()
         audioManager.unregisterAudioDeviceCallback(deviceCallback)
+        volumeWatch.stop()
         player.removeListener(playerListener)
         player.removeAnalyticsListener(analytics)
         main.cancel()

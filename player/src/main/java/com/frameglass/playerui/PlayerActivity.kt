@@ -811,14 +811,18 @@ class PlayerActivity : ComponentActivity(), PlayerActions, PlayerWindow {
         val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
         if (volumeRaw < 0f) {
             val system = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) / max.toFloat()
-            volumeRaw = if (system >= 1f) VolumeBoost.rawOf(session.state.boost) else system
+            // The volume may have been lowered a moment ago: a boost it no longer carries goes before the swipe
+            // reads it, so the first movement up never makes the sound drop.
+            session.syncBoostWithVolume()
+            volumeRaw = VolumeBoost.swipeStart(system, session.state.boost)
         }
         val top = if (boostAvailable) VolumeBoost.MAX_RAW else 1f
         volumeRaw = (volumeRaw + delta).coerceIn(0f, top)
         val level = VolumeBoost.levelOf(volumeRaw)
         audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, (min(level, 1f) * max).roundToInt(), 0)
         session.setBoost(VolumeBoost.boostOf(level))
-        return level
+        // What is shown is what is heard: a phone that would not go to full volume has no boost to show.
+        return if (level > 1f) session.state.boost else level
     }
 
     override fun endLevelGesture() {
