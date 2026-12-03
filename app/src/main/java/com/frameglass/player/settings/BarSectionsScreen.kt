@@ -87,14 +87,10 @@ internal fun BarSectionsScreen() {
         SettingsPage(stringResource(R.string.app_settings_bar)) {
             item(key = "sections") {
                 SettingsSection(stringResource(R.string.app_bar_sections)) {
-                    ReorderableSwitchRows(
-                        state = reorder,
-                        saved = saved,
-                        onSave = { next -> model.updateSettings { it.withOrder(next) } },
-                    ) { section ->
+                    ReorderList(reorder, saved, onSave = { next -> model.updateSettings { it.withOrder(next) } }) { section, modifier, handle ->
                         val on = section in enabled
                         val held = on && !BarSections.canTurnOff(section, enabled)
-                        ReorderRow(
+                        SettingsSwitchLink(
                             icon = section.icon,
                             hue = section.hue,
                             title = stringResource(section.label),
@@ -107,6 +103,8 @@ internal fun BarSectionsScreen() {
                                     it.withSections(BarSections.toggle(it.visibleSections(), section, want, it.barOrder()))
                                 }
                             },
+                            modifier = modifier,
+                            trailing = handle,
                         )
                     }
                 }

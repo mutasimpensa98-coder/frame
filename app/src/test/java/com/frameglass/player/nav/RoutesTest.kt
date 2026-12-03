@@ -36,6 +36,7 @@ class RoutesTest {
             Route.Genre("Drama"),
             Route.Row(HomeRowKind.GENRE, "Drama"),
             Route.Row(HomeRowKind.TOP_RATED, null),
+            Route.Row(HomeRowKind.SAVED, "k3x-1"),
             Route.Folder("/storage/emulated/0/Movies"),
             Route.Folder("/storage/emulated/0/DCIM/Camera", direct = true),
             Route.MediaItems(MediaEntryKind.FOLDER, "folder|primary|Movies/Old", "Old", null, "/storage/emulated/0/Movies/Old"),

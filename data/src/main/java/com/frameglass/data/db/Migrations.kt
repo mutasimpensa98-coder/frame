@@ -74,4 +74,13 @@ internal object Migrations {
     val MIGRATION_5_6 = object : Migration(5, 6) {
         override fun migrate(db: SupportSQLiteDatabase) = STATEMENTS_5_6.forEach(db::execSQL)
     }
+
+    /** The owner's own rating of a title, null until the owner rates it, so every saved row keeps what it had. */
+    val STATEMENTS_6_7: List<String> = listOf(
+        "ALTER TABLE `Title` ADD COLUMN `myRating` INTEGER",
+    )
+
+    val MIGRATION_6_7 = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) = STATEMENTS_6_7.forEach(db::execSQL)
+    }
 }

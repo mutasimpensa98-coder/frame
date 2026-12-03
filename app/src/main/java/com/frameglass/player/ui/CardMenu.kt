@@ -15,6 +15,8 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.FolderOff
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -106,14 +108,16 @@ internal val LocalCardMenu = staticCompositionLocalOf<CardMenu?> { null }
 internal fun CardMenuHost(content: @Composable () -> Unit) {
     val sheet = rememberGlassSheetState()
     val menu = remember(sheet) { CardMenu(sheet) }
+    val rating = rememberRatingSheet()
     CompositionLocalProvider(LocalCardMenu provides menu, content = content)
     GlassSheet(sheet, title = menu.target?.name) {
         when (val target = menu.target) {
-            is CardTarget.Title -> TitleActions(target, sheet, menu.onSelect)
+            is CardTarget.Title -> TitleActions(target, sheet, menu.onSelect, rating)
             is CardTarget.Place -> PlaceActions(target.entry, sheet, menu.onSelect)
             null -> Unit
         }
     }
+    MyRatingSheet(rating)
 }
 
 /**
@@ -211,7 +215,7 @@ internal fun PopUpRow(play: PlayRef, onPicked: () -> Unit) {
 }
 
 @Composable
-private fun TitleActions(target: CardTarget.Title, sheet: GlassSheetState, onSelect: (() -> Unit)?) {
+private fun TitleActions(target: CardTarget.Title, sheet: GlassSheetState, onSelect: (() -> Unit)?, rating: RatingSheet) {
     val model = rememberUiModel()
     val library = LocalContext.current.frameServices.library
     val navigator = LocalNavigator.current
@@ -240,6 +244,17 @@ private fun TitleActions(target: CardTarget.Title, sheet: GlassSheetState, onSel
         onClick = {
             sheet.close()
             model.launch { library.setFavorite(detail.id, !detail.favorite) }
+        },
+    )
+    // Owner request of 2026-11-29: the owner's own rating, set from any card.
+    val mine = detail.myRating
+    GlassRow(
+        text = stringResource(R.string.app_my_rating),
+        supporting = if (mine == null) stringResource(R.string.app_my_rating_none) else stringResource(R.string.app_my_rating_value, localNumber(mine)),
+        icon = if (mine == null) Icons.Rounded.StarOutline else Icons.Rounded.Star,
+        onClick = {
+            sheet.close()
+            rating.open(detail.id, detail.name, mine)
         },
     )
     GlassRow(

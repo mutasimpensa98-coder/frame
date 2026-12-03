@@ -56,6 +56,7 @@ import com.frameglass.player.settings.AboutScreen
 import com.frameglass.player.settings.AppearanceScreen
 import com.frameglass.player.settings.BackupSettingsScreen
 import com.frameglass.player.settings.BarSectionsScreen
+import com.frameglass.player.settings.HomeRowsScreen
 import com.frameglass.player.settings.PlayerButtonsScreen
 import com.frameglass.player.settings.LanguageScreen
 import com.frameglass.player.settings.LibrarySettingsScreen
@@ -251,6 +252,7 @@ internal fun FrameRoot(link: Route? = null, onLinkOpened: () -> Unit = {}) {
                                     SettingsTopic.BACKUP -> BackupSettingsScreen()
                                     SettingsTopic.BAR -> BarSectionsScreen()
                                     SettingsTopic.PLAYER_BUTTONS -> PlayerButtonsScreen()
+                                    SettingsTopic.HOME_ROWS -> HomeRowsScreen()
                                 }
                             }
                         },

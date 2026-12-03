@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -90,6 +91,14 @@ internal fun SettingsScreen(asPage: Boolean = false) {
                             title = stringResource(R.string.app_settings_bar),
                             description = stringResource(R.string.app_settings_bar_hint),
                             onClick = { navigator.push(Route.Settings(SettingsTopic.BAR)) },
+                        )
+                        SettingsDivider(LinkDividerInset)
+                        SettingsLink(
+                            icon = Icons.Rounded.ViewAgenda,
+                            hue = TileHue.Sky,
+                            title = stringResource(R.string.app_settings_home_rows),
+                            description = stringResource(R.string.app_settings_home_rows_hint),
+                            onClick = { navigator.push(Route.Settings(SettingsTopic.HOME_ROWS)) },
                         )
                     }
                 }

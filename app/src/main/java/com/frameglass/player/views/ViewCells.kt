@@ -69,6 +69,7 @@ import com.frameglass.player.ui.fileSizeLabel
 import com.frameglass.player.ui.localNumber
 import com.frameglass.player.ui.longPress
 import com.frameglass.player.ui.metaLine
+import com.frameglass.player.ui.myRatingMark
 import com.frameglass.player.ui.toCard
 
 // The compact row of the owner's reference: a 46 x 34 dp tile, the name, and one line of facts.
@@ -136,7 +137,9 @@ private fun TitleGridCard(
 ) {
     val press = hooks.onLongPress
     val year = card.year?.let { localNumber(it) }
-    val facts = ViewRules.largeFacts(year, card.genre).takeIf { face.moreFacts }?.let { metaLine(it) }
+    // The owner's own rating rides on the line of facts, so the corners keep the TMDB or IMDb badge alone.
+    val mine = myRatingMark(card.myRating)
+    val facts = ViewRules.largeFacts(year, card.genre).takeIf { face.moreFacts }?.let { metaLine(it + listOfNotNull(mine)) }
     val rating = card.rating?.takeIf { face.rating }?.toCard()
     // A frame is all picture, so the mark covers the card. A poster has its title under it, so the mark hugs the cover.
     val pickable = modifier.selectableItem(hooks.item, look = if (frames) SelectionLook.Art else null)
@@ -148,7 +151,7 @@ private fun TitleGridCard(
             imagePath = card.coverPath,
             onClick = hooks.onClick,
             modifier = pressable,
-            subtitle = facts ?: year,
+            subtitle = facts ?: listOfNotNull(year, mine).ifEmpty { null }?.let(::metaLine),
             progress = card.progress,
             imageModifier = Modifier.sharedArt(hooks.artKey),
             rating = rating,
@@ -170,6 +173,7 @@ private fun TitleGridCard(
             coverModifier = Modifier.selectionMark(hooks.item).sharedArt(hooks.artKey),
             density = density,
             meta = facts,
+            mark = mine,
         )
     }
 }
@@ -210,7 +214,7 @@ private fun TitleListRow(card: TitleCard, frames: Boolean, hooks: CellHooks, mod
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                val meta = listOfNotNull(card.year?.let { localNumber(it) }, card.genre, titleState(card))
+                val meta = listOfNotNull(card.year?.let { localNumber(it) }, card.genre, myRatingMark(card.myRating), titleState(card))
                 val rating = card.rating
                 if (meta.isNotEmpty() || rating != null) {
                     Row(
@@ -300,7 +304,7 @@ private fun TitleCompactRow(card: TitleCard, hooks: CellHooks, face: CellFace, m
             }
             Column(Modifier.weight(1f)) {
                 CompactName(card.name)
-                val meta = listOfNotNull(card.year?.let { localNumber(it) }, card.genre, titleState(card))
+                val meta = listOfNotNull(card.year?.let { localNumber(it) }, card.genre, myRatingMark(card.myRating), titleState(card))
                 val rating = card.rating?.takeIf { face.rating }
                 if (meta.isNotEmpty() || rating != null) {
                     Row(

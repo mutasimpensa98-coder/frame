@@ -358,6 +358,7 @@ internal class PrivateVaultImpl(
         onWatchlist = title.watchlistAt != null,
         manualMatch = title.manualMatch,
         manualCover = title.manualCover,
+        rated = title.myRating != null,
     )
 
     /**

@@ -48,6 +48,7 @@ internal fun TitlePoster(card: TitleCard, source: String, modifier: Modifier = M
         watched = card.watched,
         unavailable = card.unavailable,
         coverModifier = Modifier.selectionMark(item).sharedArt(key),
+        mark = myRatingMark(card.myRating),
     )
 }
 
@@ -62,7 +63,7 @@ internal fun TitleFrame(card: TitleCard, source: String, modifier: Modifier = Mo
         imagePath = card.coverPath,
         onClick = { navigator.details(card.id, ArtRef(key, card.coverPath)) },
         modifier = modifier.selectableItem(item).cardMenu(item) { CardTarget.Title(card.id, card.name) },
-        subtitle = card.year?.let { localNumber(it) },
+        subtitle = listOfNotNull(card.year?.let { localNumber(it) }, myRatingMark(card.myRating)).ifEmpty { null }?.let(::metaLine),
         progress = card.progress,
         imageModifier = Modifier.sharedArt(key),
         rating = card.rating?.toCard(),

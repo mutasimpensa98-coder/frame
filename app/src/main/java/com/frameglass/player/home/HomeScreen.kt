@@ -44,10 +44,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.frameglass.data.api.AppSettings
 import com.frameglass.data.api.ContinueItem
 import com.frameglass.data.api.HomeFeed
 import com.frameglass.data.api.HomeRow
 import com.frameglass.data.api.HomeRowKind
+import com.frameglass.data.api.HomeRows
+import com.frameglass.data.api.savedRow
 import com.frameglass.data.api.LibraryFilter
 import com.frameglass.data.api.ScanState
 import com.frameglass.glass.ActivityLine
@@ -132,7 +135,7 @@ internal fun HomeScreen(onOpenLibrary: () -> Unit) {
             HomeView.NoVideos -> HomeEmpty(scan, wholePhone = settings?.scanWholePhone != false)
             HomeView.NoCinemaTitles -> CinemaEmpty()
             HomeView.LibraryOnly -> HomeInLibrary(scan, onOpenLibrary)
-            HomeView.Feed -> current?.let { HomeList(it, maxWidth * ContinueCardShare, maxHeight * HeroShare) }
+            HomeView.Feed -> current?.let { HomeList(it, settings ?: AppSettings(), maxWidth * ContinueCardShare, maxHeight * HeroShare) }
         }
         // The private folder at the top start and "Add a place" at the top end keep opposite corners in both
         // directions. The count of a long scan sits beside the lock, where it used to sit alone.
@@ -324,7 +327,7 @@ private fun HomeSkeleton(heroHeight: Dp) {
 }
 
 @Composable
-private fun HomeList(feed: HomeFeed, cardWidth: Dp, heroHeight: Dp) {
+private fun HomeList(feed: HomeFeed, settings: AppSettings, cardWidth: Dp, heroHeight: Dp) {
     val top = if (feed.heroes.isEmpty()) statusInset() + FrameSizes.TopBarHeight else 0.dp
     val bottom = navigationInset() + FrameSizes.TabBarClearance
     val list = rememberLazyListState()
@@ -341,12 +344,15 @@ private fun HomeList(feed: HomeFeed, cardWidth: Dp, heroHeight: Dp) {
                 if (feed.heroes.isNotEmpty()) {
                     item(key = "hero", contentType = "hero") { HeroPager(feed.heroes, heroHeight) }
                 }
+                // The owner can put Continue watching anywhere among the rows (owner request of 2026-11-29).
+                val continueAt = HomeRows.continueIndex(settings, feed.rows)
+                items(feed.rows.take(continueAt), key = { "${it.kind}:${it.label}" }, contentType = { "row" }) { TitleRow(it, settings) }
                 if (feed.continueWatching.isNotEmpty()) {
                     item(key = "continue", contentType = "continue") {
                         ContinueRow(feed.continueWatching, cardWidth)
                     }
                 }
-                items(feed.rows, key = { "${it.kind}:${it.label}" }, contentType = { "row" }) { TitleRow(it) }
+                items(feed.rows.drop(continueAt), key = { "${it.kind}:${it.label}" }, contentType = { "row" }) { TitleRow(it, settings) }
             }
         }
     }
@@ -398,7 +404,7 @@ private fun ContinueRow(items: List<ContinueItem>, cardWidth: Dp) {
 
 /** A row of posters. Videos have 16:9 frames and no poster, so theirs are landscape cards. */
 @Composable
-private fun TitleRow(row: HomeRow) {
+private fun TitleRow(row: HomeRow, settings: AppSettings) {
     val navigator = LocalNavigator.current
     val title = when (row.kind) {
         HomeRowKind.TOP_RATED -> stringResource(R.string.app_top_rated)
@@ -407,8 +413,10 @@ private fun TitleRow(row: HomeRow) {
         HomeRowKind.VIDEOS -> stringResource(R.string.app_section_videos)
         HomeRowKind.RECENT -> stringResource(R.string.app_sort_recent)
         HomeRowKind.WATCHLIST -> stringResource(R.string.app_filter_watchlist)
+        HomeRowKind.SAVED -> row.label?.let(settings::savedRow)?.name.orEmpty()
     }
-    val source = "home:${row.kind}"
+    // Two saved rows are two rows, so a shared cover flies from the one that was tapped.
+    val source = if (row.kind == HomeRowKind.SAVED) "home:${row.kind}:${row.label}" else "home:${row.kind}"
     Column(verticalArrangement = Arrangement.spacedBy(HeaderGap)) {
         HomeHeader(
             title = title,

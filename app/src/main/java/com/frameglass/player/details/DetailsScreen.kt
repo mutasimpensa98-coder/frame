@@ -42,6 +42,8 @@ import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material.icons.rounded.Theaters
 import com.frameglass.player.quick.Trailer
 import com.frameglass.player.quick.openTrailer
@@ -136,6 +138,10 @@ import com.frameglass.player.select.SelectionState
 import com.frameglass.player.select.clearance
 import com.frameglass.player.select.selectItem
 import com.frameglass.player.ui.ArtUnderStatusBar
+import com.frameglass.player.ui.MyRatingChip
+import com.frameglass.player.ui.MyRatingSheet
+import com.frameglass.player.ui.RatingSheet
+import com.frameglass.player.ui.rememberRatingSheet
 import com.frameglass.player.ui.TitleMark
 import com.frameglass.player.ui.TitlePoster
 import com.frameglass.player.ui.clockLabel
@@ -247,6 +253,7 @@ internal fun DetailsScreen(route: Route.Details) {
     val remove = rememberGlassSheetState()
     val versions = rememberGlassSheetState()
     val episodeSheet = rememberGlassSheetState()
+    val rating = rememberRatingSheet()
     var pickedEpisode by remember { mutableStateOf<EpisodeRow?>(null) }
     val current = detail
 
@@ -317,9 +324,9 @@ internal fun DetailsScreen(route: Route.Details) {
                     }
                     if (current != null) {
                         item(key = "actions") {
-                            ActionRow(current, library, fixMatch, remove, versions)
+                            ActionRow(current, library, fixMatch, remove, versions, rating)
                         }
-                        item(key = "facts") { Facts(current) }
+                        item(key = "facts") { Facts(current, rating) }
                         if (current.matchState == MatchState.NEEDS_CHOICE) {
                             item(key = "needsChoice") {
                                 OutlinePill(
@@ -387,6 +394,7 @@ internal fun DetailsScreen(route: Route.Details) {
         current.play?.playableKey?.let { VersionSheet(versions, it) }
         val pick = pickedEpisode?.selectItem(current.name)
         EpisodeSheet(episodeSheet, pickedEpisode, onSelect = pick?.let { item -> { selection.start(item) } })
+        MyRatingSheet(rating)
     }
 }
 
@@ -517,6 +525,7 @@ private fun ActionRow(
     fixMatch: GlassSheetState,
     remove: GlassSheetState,
     versions: GlassSheetState,
+    rating: RatingSheet,
 ) {
     val navigator = LocalNavigator.current
     val play = detail.play
@@ -542,6 +551,14 @@ private fun ActionRow(
             enabled = play != null,
         )
         SaveButton(detail, library, Modifier.weight(1f))
+        // Owner request of 2026-11-29: the owner's own rating sits with the other personal marks.
+        GlassIconButton(
+            icon = if (detail.myRating == null) Icons.Rounded.StarOutline else Icons.Rounded.Star,
+            contentDescription = stringResource(R.string.app_my_rating),
+            onClick = { rating.open(detail.id, detail.name, detail.myRating) },
+            modifier = Modifier.glassSheetOrigin(rating.sheet),
+            size = FrameSpacing.S48,
+        )
         Box {
             var open by remember { mutableStateOf(false) }
             GlassIconButton(
@@ -655,7 +672,7 @@ private fun OverflowMenu(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Facts(detail: TitleDetail) {
+private fun Facts(detail: TitleDetail, rating: RatingSheet) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -668,7 +685,8 @@ private fun Facts(detail: TitleDetail) {
             detail.runtimeMinutes?.takeIf { it > 0 }?.let { durationLabel(it) },
         )
         val ratings = listOfNotNull(detail.rating, detail.imdbRating)
-        if (facts.isNotEmpty() || ratings.isNotEmpty()) {
+        val mine = detail.myRating
+        if (facts.isNotEmpty() || ratings.isNotEmpty() || mine != null) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(FrameSpacing.S16),
                 itemVerticalAlignment = Alignment.CenterVertically,
@@ -677,6 +695,7 @@ private fun Facts(detail: TitleDetail) {
                     Text(bidiIsolate(fact), style = MetaText, color = FrameColors.White, maxLines = 1)
                 }
                 ratings.forEach { RatingBadge(it.toCard()) }
+                mine?.let { MyRatingChip(it) { rating.open(detail.id, detail.name, it) } }
             }
         }
         detail.upcoming?.let { upcomingLine(it) }?.let { line ->

@@ -158,6 +158,8 @@ data class Title(
     val trailerKey: String? = null,
     /** When the owner put this title on the watchlist, or null when it is not there. Cleared once it is watched. */
     val watchlistAt: Long? = null,
+    /** The owner's own rating, 1 to 10 (MyRating), or null when the owner has not rated the title. */
+    val myRating: Int? = null,
 )
 
 @Entity(tableName = "Episode", indices = [Index(value = ["titleId", "season", "number"], unique = true)])

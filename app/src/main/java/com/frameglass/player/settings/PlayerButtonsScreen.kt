@@ -103,24 +103,25 @@ internal fun PlayerButtonsScreen() {
     SettingsPage(stringResource(R.string.app_settings_player_buttons)) {
         item(key = "buttons") {
             SettingsSection(stringResource(R.string.app_player_buttons_section)) {
-                ReorderableSwitchRows(
+                ReorderList(
                     state = reorder,
                     saved = saved,
                     onSave = { next -> model.updateSettings { it.withPlayerButtonOrder(next) } },
-                ) { button ->
-                    ReorderRow(
+                ) { button, modifier, handle ->
+                    SettingsSwitchLink(
                         icon = button.icon,
                         hue = button.hue,
                         title = stringResource(button.title),
                         description = stringResource(button.hint),
                         checked = button in enabled,
-                        enabled = true,
                         // Worked out from what is stored at that moment, so two quick taps both count.
                         onChange = { want ->
                             model.updateSettings {
                                 it.withPlayerButtons(PlayerButtons.toggle(it.playerButtonRow(), button, want, it.playerButtonOrder()))
                             }
                         },
+                        modifier = modifier,
+                        trailing = handle,
                     )
                 }
             }
