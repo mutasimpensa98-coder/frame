@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-03, after the batch the owner chose on 2026-11-29 was built, merged into `main` and reviewed: playlists with shuffle and repeat, the player's buttons, volume boost and equaliser, what happens after a video ends, HDR headroom, the owner's own rating, Home rows, Library filters, and updates from inside the app. Database schema 8. On the phone as 1.0.123 since 2026-12-03: the installed library came through the upgrade from schema 6 to 8, and the Library filter sheet was seen working; the rest is not yet seen. See "This round: the batch of 2026-11-29".
+Updated 2026-12-03, after the batch the owner chose on 2026-11-29 was built, merged into `main` and reviewed: playlists with shuffle and repeat, the player's buttons, volume boost and equaliser, what happens after a video ends, HDR headroom, the owner's own rating, Home rows, Library filters, and updates from inside the app. Database schema 8. Published as 1.0.124 on 2026-12-03 on the owner's word. On the phone since the same day (1.0.123, then 1.0.124): the installed library came through the upgrade from schema 6 to 8, and the Library filter sheet was seen working; the rest is not yet seen. See "This round: the batch of 2026-11-29".
 
 Updated 2026-11-29, after the owner asked to set the order of the bar's sections from Settings. Built, on the phone as 1.0.122, and published on the owner's word: Settings › Bar sections has a drag handle on each row. See "This round: the order of the bar".
 
