@@ -38,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.BrightnessMedium
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -49,9 +50,11 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.Speed
@@ -95,7 +98,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
+import com.frameglass.data.api.PlayerButton
 import com.frameglass.data.api.SegmentKind
+import com.frameglass.data.api.playerButtonRow
 import com.frameglass.glass.FrameColors
 import com.frameglass.glass.FrameShapes
 import com.frameglass.glass.FrameSpacing
@@ -159,6 +164,9 @@ private val LevelBarHeight = 120.dp
 private val LevelBarWidth = 4.dp
 private val FeedbackInset = 72.dp
 private val NextCardWidth = 280.dp
+
+/** The volume boost, warm so it never reads as the plain volume. The player is dark in every theme. */
+private val BoostColor = Color(0xFFFFC14D)
 
 /** Below back and lock, so the chip never sits on them. */
 private val LoopChipTop = 64.dp
@@ -224,7 +232,7 @@ internal fun ControlsLayer(session: PlayerSession, ui: PlayerUiState, actions: P
             FeedbackLayer(state, ui)
             if (!ui.locked) AutoSubtitleToast(session, ui)
             if (!ui.locked) LoopChip(session)
-            SkipAndNext(session, ui, showChrome)
+            SkipAndNext(session, ui, actions, showChrome)
         }
         if (failure != null) FailureCard(failure, state, actions)
     }
@@ -444,22 +452,77 @@ private fun BottomCluster(session: PlayerSession, ui: PlayerUiState, actions: Pl
     }
 }
 
+/** The owner's buttons in the owner's order (owner request of 2026-11-29), then ⋮ More, which never leaves. */
 @Composable
 private fun IconRow(session: PlayerSession, ui: PlayerUiState, actions: PlayerActions, modifier: Modifier = Modifier) {
-    val item = session.state.item
+    val state = session.state
+    val buttons = state.settings.playerButtonRow().filter { it.availableFor(state) }
     GlassSurface(GlassKind.Control, FrameShapes.Chip, modifier = modifier.blurRegion(ui, "icons"), blur = false) {
         Row(Modifier.padding(horizontal = FrameSpacing.S4)) {
-            RowIcon(Icons.Rounded.ClosedCaption, R.string.player_subtitles) { ui.openSheet(PlayerSheet.SUBTITLES) }
-            RowIcon(Icons.Rounded.Speaker, R.string.player_audio) { ui.openSheet(PlayerSheet.AUDIO) }
-            RowIcon(Icons.Rounded.Speed, R.string.player_speed) { ui.openSheet(PlayerSheet.SPEED) }
-            RowIcon(Icons.Rounded.AspectRatio, R.string.player_fit) {
-                actions.cycleAspect()
-                ui.touch()
-            }
-            if (item?.titleId != null && item.season != null) {
-                RowIcon(Icons.Rounded.VideoLibrary, R.string.player_episodes) { ui.openSheet(PlayerSheet.EPISODES) }
+            buttons.forEach { button ->
+                RowIcon(button.icon, button.label) { runButton(button, ui, actions) }
             }
             RowIcon(Icons.Rounded.MoreHoriz, R.string.player_more) { ui.openSheet(PlayerSheet.MORE) }
+        }
+    }
+}
+
+internal val PlayerButton.icon: ImageVector
+    get() = when (this) {
+        PlayerButton.SUBTITLES -> Icons.Rounded.ClosedCaption
+        PlayerButton.AUDIO -> Icons.Rounded.Speaker
+        PlayerButton.SPEED -> Icons.Rounded.Speed
+        PlayerButton.FIT -> Icons.Rounded.AspectRatio
+        PlayerButton.EPISODES -> Icons.Rounded.VideoLibrary
+        PlayerButton.SCREENSHOT -> Icons.Rounded.PhotoCamera
+        PlayerButton.SLEEP -> Icons.Rounded.Bedtime
+        PlayerButton.AB_LOOP -> Icons.Rounded.Repeat
+        PlayerButton.ROTATE -> Icons.Rounded.ScreenRotation
+    }
+
+internal val PlayerButton.label: Int
+    @StringRes get() = when (this) {
+        PlayerButton.SUBTITLES -> R.string.player_subtitles
+        PlayerButton.AUDIO -> R.string.player_audio
+        PlayerButton.SPEED -> R.string.player_speed
+        PlayerButton.FIT -> R.string.player_fit
+        PlayerButton.EPISODES -> R.string.player_episodes
+        PlayerButton.SCREENSHOT -> R.string.player_screenshot
+        PlayerButton.SLEEP -> R.string.player_sleep_timer
+        PlayerButton.AB_LOOP -> R.string.player_ab_loop
+        PlayerButton.ROTATE -> R.string.player_rotate
+    }
+
+/** Episodes need a series, and a screenshot of a private file is never taken, so those buttons wait for them. */
+internal fun PlayerButton.availableFor(state: PlayerState): Boolean {
+    val item = state.item
+    return when (this) {
+        PlayerButton.EPISODES -> item?.titleId != null && item.season != null
+        PlayerButton.SCREENSHOT -> item?.isPrivate == false
+        else -> true
+    }
+}
+
+/** What a button does, the same from the row and from its row in More. */
+internal fun runButton(button: PlayerButton, ui: PlayerUiState, actions: PlayerActions) {
+    when (button) {
+        PlayerButton.SUBTITLES -> ui.openSheet(PlayerSheet.SUBTITLES)
+        PlayerButton.AUDIO -> ui.openSheet(PlayerSheet.AUDIO)
+        PlayerButton.SPEED -> ui.openSheet(PlayerSheet.SPEED)
+        PlayerButton.EPISODES -> ui.openSheet(PlayerSheet.EPISODES)
+        PlayerButton.SLEEP -> ui.openSheet(PlayerSheet.SLEEP)
+        PlayerButton.AB_LOOP -> ui.openSheet(PlayerSheet.AB_LOOP)
+        PlayerButton.FIT -> {
+            ui.closeSheet()
+            actions.cycleAspect()
+        }
+        PlayerButton.SCREENSHOT -> {
+            ui.closeSheet()
+            actions.screenshot(withSubtitles = false)
+        }
+        PlayerButton.ROTATE -> {
+            ui.closeSheet()
+            actions.rotate()
         }
     }
 }
@@ -691,7 +754,7 @@ private fun FeedbackLayer(state: PlayerState, ui: PlayerUiState) {
                 is Feedback.Skip -> SkipMark(feedback.seconds, feedback.forward, Modifier.align(sideOf(feedback.forward)))
                 is Feedback.Seek -> SeekMark(feedback.deltaMs, Modifier.align(sideOf(feedback.deltaMs >= 0L)))
                 is Feedback.Brightness -> LevelMark(Icons.Rounded.BrightnessMedium, feedback.level, Modifier.align(Alignment.CenterStart))
-                is Feedback.Volume -> LevelMark(Icons.AutoMirrored.Rounded.VolumeUp, feedback.level, Modifier.align(Alignment.CenterEnd))
+                is Feedback.Volume -> VolumeMark(feedback.level, Modifier.align(Alignment.CenterEnd))
                 is Feedback.Zoom -> Chip(stringResource(R.string.player_times, formatSpeed(feedback.zoom)), Modifier.align(Alignment.TopCenter))
                 is Feedback.Message -> Chip(feedback.text, Modifier.align(Alignment.TopCenter), if (feedback.longer) LongFeedbackLines else 1)
                 null -> Unit
@@ -728,21 +791,41 @@ private fun SeekMark(deltaMs: Long, modifier: Modifier) {
 }
 
 @Composable
-private fun LevelMark(icon: ImageVector, level: Float, modifier: Modifier) {
+private fun LevelMark(icon: ImageVector, level: Float, modifier: Modifier, fill: Color = FrameColors.OnMedia, label: String? = null) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(FrameSpacing.S8)) {
+        if (label != null) Text(bidiIsolate(label), style = FrameType.Label, color = fill, maxLines = 1)
         Canvas(Modifier.size(LevelBarWidth, LevelBarHeight)) {
             val radius = CornerRadius(size.width / 2f)
             drawRoundRect(FrameColors.OnMedia.copy(alpha = EmptyTrack), cornerRadius = radius)
             val filled = size.height * level.coerceIn(0f, 1f)
             drawRoundRect(
-                FrameColors.OnMedia,
+                fill,
                 topLeft = Offset(0f, size.height - filled),
                 size = Size(size.width, filled),
                 cornerRadius = radius,
             )
         }
-        Icon(icon, null, Modifier.size(IconSize), tint = FrameColors.OnMedia)
+        Icon(icon, null, Modifier.size(IconSize), tint = fill)
     }
+}
+
+/**
+ * The volume, 0 to 1, and past it the boost to 2. In the boost the bar fills again from the bottom in amber, and the
+ * percentage shows above it, so a boost is never mistaken for the plain volume.
+ */
+@Composable
+private fun VolumeMark(level: Float, modifier: Modifier) {
+    if (level <= 1f) {
+        LevelMark(Icons.AutoMirrored.Rounded.VolumeUp, level, modifier)
+        return
+    }
+    LevelMark(
+        icon = Icons.AutoMirrored.Rounded.VolumeUp,
+        level = (level - 1f) / (VolumeBoost.MAX - 1f),
+        modifier = modifier,
+        fill = BoostColor,
+        label = stringResource(R.string.player_percent, VolumeBoost.percent(level)),
+    )
 }
 
 @Composable
@@ -799,7 +882,7 @@ private fun BufferingMark(state: PlayerState, ui: PlayerUiState) {
 }
 
 @Composable
-private fun SkipAndNext(session: PlayerSession, ui: PlayerUiState, chromeShown: Boolean) {
+private fun SkipAndNext(session: PlayerSession, ui: PlayerUiState, actions: PlayerActions, chromeShown: Boolean) {
     val state = session.state
     val density = LocalDensity.current
     val next = state.next
@@ -818,14 +901,17 @@ private fun SkipAndNext(session: PlayerSession, ui: PlayerUiState, chromeShown: 
             .padding(horizontal = EdgeGutter, vertical = FrameSpacing.S16),
     ) {
         Box(Modifier.align(Alignment.BottomEnd).padding(bottom = lift)) {
+            AnimatedVisibility(visible = state.deleteOffer, enter = fadeIn(), exit = fadeOut()) {
+                DeleteOfferCard(session, actions)
+            }
             AnimatedVisibility(visible = next != null, enter = fadeIn(), exit = fadeOut()) {
                 if (next != null) NextEpisodeCard(session, next)
             }
-            AnimatedVisibility(visible = next == null && skipLabel != null, enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(visible = next == null && !state.deleteOffer && skipLabel != null, enter = fadeIn(), exit = fadeOut()) {
                 if (skipLabel != null) WhitePill(stringResource(skipLabel), session::skipSegment)
             }
             // No credits data: a light button in the last minute, which never counts down.
-            AnimatedVisibility(visible = next == null && skipLabel == null && state.nextHint, enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(visible = next == null && !state.deleteOffer && skipLabel == null && state.nextHint, enter = fadeIn(), exit = fadeOut()) {
                 OutlinePill(
                     text = stringResource(R.string.player_next_light),
                     onClick = session::playNext,
@@ -901,6 +987,36 @@ private fun NextEpisodeCard(session: PlayerSession, card: NextCard) {
                 } else {
                     OutlinePill(stringResource(R.string.player_cancel), session::cancelNext)
                 }
+            }
+        }
+    }
+}
+
+/**
+ * «بعد انتهاء الفيديو»: the file is finished, so the card asks whether to delete it. "Delete…" only opens the app's
+ * own confirmation, which names the file and deletes on its red confirm; "Keep" lets the end go on as usual.
+ */
+@Composable
+private fun DeleteOfferCard(session: PlayerSession, actions: PlayerActions) {
+    val item = session.state.item
+    GlassSurface(GlassKind.Control, FrameShapes.Card, modifier = Modifier.widthIn(max = NextCardWidth), blur = false) {
+        Column(
+            Modifier.padding(FrameSpacing.S16),
+            verticalArrangement = Arrangement.spacedBy(FrameSpacing.S8),
+        ) {
+            Text(stringResource(R.string.player_delete_offer), style = FrameType.Label, color = FrameColors.OnMedia)
+            item?.let {
+                Text(
+                    text = bidiIsolate(listOfNotNull(it.title, it.subtitle).joinToString(" • ")),
+                    style = FrameType.Body,
+                    color = FrameColors.OnMedia,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(FrameSpacing.S8)) {
+                OutlinePill(stringResource(R.string.player_delete_offer_keep), session::keepFinished)
+                WhitePill(stringResource(R.string.player_delete_offer_delete), actions::deleteFinished)
             }
         }
     }

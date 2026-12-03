@@ -1,12 +1,15 @@
 package com.frameglass.data.backup
 
 import com.frameglass.data.api.AccentColor
+import com.frameglass.data.api.AfterVideoEnds
 import com.frameglass.data.api.AppSettings
 import com.frameglass.data.api.AutoSubtitleMode
 import com.frameglass.data.api.BarSections
 import com.frameglass.data.api.ChipOrder
+import com.frameglass.data.api.EqualiserChoice
 import com.frameglass.data.api.FoldersMode
 import com.frameglass.data.api.MatchState
+import com.frameglass.data.api.PlayerButtons
 import com.frameglass.data.api.SegmentKind
 import com.frameglass.data.api.ThemeId
 import com.frameglass.data.api.ThemeMode
@@ -112,10 +115,26 @@ internal data class BackupSettings(
     /** The automatic update check. Null in a backup written before it, which keeps what the phone holds. */
     val updateAutoCheck: Boolean? = null,
     // ---- End of updates. ----
+    // ---- Player plus (owner requests of 2026-11-29). Keep this block whole. ----
+    /**
+     * Null in a backup written before these settings, which keeps what the phone holds. The buttons and the
+     * equaliser are also null while the owner never changed them, and a value this build cannot read keeps the
+     * phone's too, as does an AfterVideoEnds name it does not know.
+     */
+    val playerButtons: String? = null,
+    val keepVolumeBoost: Boolean? = null,
+    val evenLoudness: Boolean? = null,
+    val afterVideoEnds: String? = null,
+    val equaliserOn: Boolean? = null,
+    val equaliser: String? = null,
+    // ---- End of player plus. ----
 ) {
     /** [current] is what the phone holds now, for the fields an older backup does not have. */
-    fun toAppSettings(fontExists: Boolean, current: AppSettings) =
-        withUpdates(withLibraryLayout(withBar(withViews(base(fontExists, current), current), current), current), current)
+    fun toAppSettings(fontExists: Boolean, current: AppSettings): AppSettings {
+        val views = withViews(base(fontExists, current), current)
+        val layout = withLibraryLayout(withBar(views, current), current)
+        return withPlayerPlus(withUpdates(layout, current), current)
+    }
 
     // ---- Updates (owner request of 2026-11-29): restored and saved apart from the lists below. ----
     private fun withUpdates(restored: AppSettings, current: AppSettings): AppSettings =
@@ -123,6 +142,26 @@ internal data class BackupSettings(
 
     private fun updatesOf(s: AppSettings) = copy(updateAutoCheck = s.updateAutoCheck)
     // ---- End of updates. ----
+
+    // ---- Player plus (owner requests of 2026-11-29): restored and saved apart from the lists below. ----
+    private fun withPlayerPlus(restored: AppSettings, current: AppSettings): AppSettings = restored.copy(
+        playerButtons = PlayerButtons.normalise(playerButtons) ?: current.playerButtons,
+        keepVolumeBoost = keepVolumeBoost ?: current.keepVolumeBoost,
+        evenLoudness = evenLoudness ?: current.evenLoudness,
+        afterVideoEnds = AfterVideoEnds.parse(afterVideoEnds) ?: current.afterVideoEnds,
+        equaliserOn = equaliserOn ?: current.equaliserOn,
+        equaliser = EqualiserChoice.normalise(equaliser) ?: current.equaliser,
+    )
+
+    private fun playerPlusOf(s: AppSettings) = copy(
+        playerButtons = PlayerButtons.normalise(s.playerButtons),
+        keepVolumeBoost = s.keepVolumeBoost,
+        evenLoudness = s.evenLoudness,
+        afterVideoEnds = s.afterVideoEnds.name,
+        equaliserOn = s.equaliserOn,
+        equaliser = EqualiserChoice.normalise(s.equaliser),
+    )
+    // ---- End of player plus. ----
 
     // ---- Library layout (owner requests of 2026-11-22): restored and saved apart from the lists below. ----
     private fun withLibraryLayout(restored: AppSettings, current: AppSettings): AppSettings = restored.copy(
@@ -216,7 +255,7 @@ internal data class BackupSettings(
             s.sendFileHash, s.vaultLockSeconds, s.cinemaMode, s.tmdbEnabled, s.imdbEnabled, s.autoSubtitles.name,
             s.hideUnseenStills, s.theme.name, s.followSystem, s.customHue, s.customShade, s.customSurface,
             s.customAccent,
-        ).viewsOf(s).barOf(s).libraryLayoutOf(s).updatesOf(s)
+        ).viewsOf(s).barOf(s).libraryLayoutOf(s).updatesOf(s).playerPlusOf(s)
     }
 }
 

@@ -22,6 +22,7 @@ import com.frameglass.glass.FrameTheme
 import com.frameglass.player.nav.AppLinks
 import com.frameglass.player.nav.FrameRoot
 import com.frameglass.player.nav.Route
+import com.frameglass.player.ui.CardMenuRules
 import com.frameglass.player.ui.toLook
 
 /** A FragmentActivity because androidx.biometric shows BiometricPrompt through a fragment. */
@@ -43,6 +44,7 @@ class MainActivity : FragmentActivity() {
         // After a recreation the restored back stack already holds the page.
         if (savedInstanceState == null) link = AppLinks.routeOf(intent?.action)
         val ui = (application as FrameApp).ui
+        if (savedInstanceState == null) askDelete(intent)
         setContent {
             val loaded by ui.settings.collectAsStateWithLifecycle()
             val settings = loaded ?: AppSettings()
@@ -67,5 +69,12 @@ class MainActivity : FragmentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         AppLinks.routeOf(intent.action)?.let { link = it }
+        askDelete(intent)
+    }
+
+    /** The player's delete offer: the one confirmation of the app opens on that file, and deletes only on its confirm. */
+    private fun askDelete(intent: Intent?) {
+        val asked = AppLinks.deleteOf(intent) ?: return
+        (application as FrameApp).ui.deletes.ask(listOf(CardMenuRules.fileEntry(asked.fileRowId, asked.name)))
     }
 }

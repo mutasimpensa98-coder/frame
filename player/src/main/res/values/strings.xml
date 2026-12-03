@@ -213,4 +213,19 @@
     <string name="player_credits_here">Credits start here</string>
     <string name="player_credits_here_note">For the whole series. The next episode card appears at this point.</string>
     <string name="player_credits_forget">Forget the credits mark</string>
+
+    <!-- Player plus (owner requests of 2026-11-29) -->
+    <string name="player_equaliser">Equaliser</string>
+    <string name="player_equaliser_on">On</string>
+    <string name="player_equaliser_off">Off</string>
+    <string name="player_equaliser_note">For every video</string>
+    <string name="player_equaliser_missing">This phone could not start its equaliser</string>
+    <string name="player_equaliser_flat">Flat</string>
+    <string name="player_equaliser_custom">Bands set by hand. Pick a preset to replace them.</string>
+    <string name="player_equaliser_hz">%1$d Hz</string>
+    <string name="player_equaliser_khz">%1$s kHz</string>
+    <string name="player_equaliser_db">%1$s dB</string>
+    <string name="player_delete_offer">Finished. Delete this file?</string>
+    <string name="player_delete_offer_keep">Keep</string>
+    <string name="player_delete_offer_delete">Delete…</string>
 </resources>

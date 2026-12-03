@@ -3,9 +3,12 @@ package com.frameglass.player.settings
 import android.content.Context
 import android.graphics.fonts.Font
 import android.net.Uri
+import android.os.Build
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SmartButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,8 +19,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.frameglass.data.api.AfterVideoEnds
 import com.frameglass.data.api.AutoSubtitleMode
+import com.frameglass.engine.AudioEffects
+import com.frameglass.glass.TileHue
 import com.frameglass.player.R
+import com.frameglass.player.nav.LocalNavigator
+import com.frameglass.player.nav.Route
+import com.frameglass.player.nav.SettingsTopic
 import com.frameglass.player.ui.rememberUiModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -39,6 +48,10 @@ private val FontExtensions = setOf("ttf", "otf")
 internal fun PlaybackSettingsScreen() {
     val model = rememberUiModel()
     val loaded by model.settings.collectAsStateWithLifecycle()
+    val navigator = LocalNavigator.current
+    // A phone without these effects never shows their switches.
+    val boostListed = remember { AudioEffects.boostListed() }
+    val equaliserListed = remember { AudioEffects.equaliserListed() }
     val settings = loaded ?: return
 
     SettingsPage(stringResource(R.string.app_settings_playback)) {
@@ -71,6 +84,55 @@ internal fun PlaybackSettingsScreen() {
                     description = stringResource(R.string.app_night_audio_hint),
                     checked = settings.nightAudio,
                     onChange = { value -> model.updateSettings { it.copy(nightAudio = value) } },
+                )
+                // ---- Player plus (owner requests of 2026-11-29) ----
+                SettingsDivider()
+                ChoiceRow(
+                    title = stringResource(R.string.app_after_end),
+                    description = stringResource(R.string.app_after_end_hint),
+                    options = listOf(
+                        AfterVideoEnds.NOTHING to stringResource(R.string.app_after_end_nothing),
+                        AfterVideoEnds.PLAY_NEXT to stringResource(R.string.app_after_end_next),
+                        AfterVideoEnds.OFFER_DELETE to stringResource(R.string.app_after_end_delete),
+                    ),
+                    selected = settings.afterVideoEnds,
+                    onSelect = { value -> model.updateSettings { it.copy(afterVideoEnds = value) } },
+                )
+                if (boostListed) {
+                    SettingsDivider()
+                    ToggleRow(
+                        title = stringResource(R.string.app_keep_boost),
+                        description = stringResource(R.string.app_keep_boost_hint),
+                        checked = settings.keepVolumeBoost,
+                        onChange = { value -> model.updateSettings { it.copy(keepVolumeBoost = value) } },
+                    )
+                }
+                // The phone's loudness control exists from Android 15 only, so older phones never see the switch.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                    SettingsDivider()
+                    ToggleRow(
+                        title = stringResource(R.string.app_even_loudness),
+                        description = stringResource(R.string.app_even_loudness_hint),
+                        checked = settings.evenLoudness,
+                        onChange = { value -> model.updateSettings { it.copy(evenLoudness = value) } },
+                    )
+                }
+                if (equaliserListed) {
+                    SettingsDivider()
+                    ToggleRow(
+                        title = stringResource(R.string.app_equaliser),
+                        description = stringResource(R.string.app_equaliser_hint),
+                        checked = settings.equaliserOn,
+                        onChange = { value -> model.updateSettings { it.copy(equaliserOn = value) } },
+                    )
+                }
+                SettingsDivider(LinkDividerInset)
+                SettingsLink(
+                    icon = Icons.Rounded.SmartButton,
+                    hue = TileHue.Blue,
+                    title = stringResource(R.string.app_settings_player_buttons),
+                    description = stringResource(R.string.app_player_buttons_hint),
+                    onClick = { navigator.push(Route.Settings(SettingsTopic.PLAYER_BUTTONS)) },
                 )
             }
         }

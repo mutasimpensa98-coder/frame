@@ -7,6 +7,7 @@ import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -30,6 +31,9 @@ import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import com.frameglass.data.api.AppSettings
+import com.frameglass.data.api.EqualiserChoice
+import com.frameglass.data.api.equaliserChoice
+import com.frameglass.data.api.withEqualiser
 import com.frameglass.data.api.AutoSubtitleOutcome
 import com.frameglass.data.api.DeletedFiles
 import com.frameglass.data.api.PlayRef
@@ -49,6 +53,7 @@ import com.frameglass.engine.CueTimeline
 import com.frameglass.engine.DecoderLadder
 import com.frameglass.engine.DecoderProbe
 import com.frameglass.engine.EngineConfig
+import com.frameglass.engine.EqualiserRequest
 import com.frameglass.engine.FramePlayer
 import com.frameglass.engine.FrameRateFix
 import com.frameglass.engine.HdrReport
@@ -187,6 +192,17 @@ internal class PlayerSession(context: Context) {
     private var pinchZoom = 0f
     private var bluetoothKey: String? = null
     private var loadedFontPath: String? = null
+
+    /** «بعد انتهاء الفيديو»: the owner answered the delete offer for this item, so it does not come again. */
+    private var deleteAnswered = false
+
+    /** The window is the pop-up, where no card can be answered. */
+    private var pictureInPicture = false
+    private var routeJob: Job? = null
+
+    /** The equaliser request last sent, so a change to another setting does not set the bands again. */
+    private var equaliserSent: EqualiserRequest? = null
+    private var equaliserSentOnce = false
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -363,6 +379,7 @@ internal class PlayerSession(context: Context) {
         nextCancelled = false
         creditsDismissed = false
         creditsMarked = false
+        deleteAnswered = false
         lastTickMs = null
         second.clear()
         loopJob?.cancel()
@@ -399,6 +416,7 @@ internal class PlayerSession(context: Context) {
         player.prepare()
         player.playWhenReady = true
         switching = false
+        startAudioEffects()
         previews.bind(playbackUri(item), hash(item.uri), item.durationMs, keepOnDisk = !item.isPrivate)
         refreshSegments(item)
     }
@@ -506,8 +524,9 @@ internal class PlayerSession(context: Context) {
         if (ticker?.isActive == true) return
         ticker = main.launch {
             while (isActive) {
-                syncPosition()
+                // Credits first: the delete offer they may open keeps the credits card from showing for one tick.
                 checkCredits()
+                syncPosition()
                 checkSleep()
                 if (SystemClock.elapsedRealtime() - lastSaveAt >= SAVE_EVERY_MS) savePosition()
                 delay(TICK_MS)
@@ -554,12 +573,13 @@ internal class PlayerSession(context: Context) {
         )
         val next = state.next
         if (offer == NextOffer.CREDITS_CARD) {
-            if (next == null) showNext(item, fromCredits = true)
+            // The delete offer holds the corner; the card comes after "Keep".
+            if (next == null && !state.deleteOffer) showNext(item, fromCredits = true)
         } else if (next?.fromCredits == true) {
             countdown?.cancel()
             state.next = null
         }
-        val hint = offer == NextOffer.LIGHT_BUTTON && state.next == null
+        val hint = offer == NextOffer.LIGHT_BUTTON && state.next == null && !state.deleteOffer
         if (state.nextHint != hint) state.nextHint = hint
     }
 
@@ -577,6 +597,52 @@ internal class PlayerSession(context: Context) {
         if (!EpisodeEnd.reachedByPlayback(previous, position, start, player.playbackParameters.speed)) return
         creditsMarked = true
         writes.launch { runCatching { repository.markFinished(item) } }
+        val offer = AfterEndRules.atCredits(
+            choice = state.settings.afterVideoEnds,
+            sleepsAtEnd = sleepsAtEpisodeEnd(),
+            looping = state.abLoop.active,
+            fullWindow = fullWindow(),
+            canDelete = AfterEndRules.canOfferDelete(item),
+            answered = deleteAnswered,
+        )
+        if (offer) showDeleteOffer()
+    }
+
+    // ---- After a video ends (owner request of 2026-11-29) ---------------------------------------
+
+    private fun fullWindow(): Boolean = window != null && onScreen && !pictureInPicture
+
+    /** The activity reports the pop-up, where no card could be answered. */
+    fun setPictureInPicture(on: Boolean) {
+        pictureInPicture = on
+    }
+
+    private fun showDeleteOffer() {
+        countdown?.cancel()
+        state.next = null
+        state.nextHint = false
+        state.deleteOffer = true
+    }
+
+    /** "Keep": the offer goes, and the end goes on as it always did, with the next-episode card where there is one. */
+    fun keepFinished() {
+        deleteAnswered = true
+        state.deleteOffer = false
+        val item = state.item ?: return
+        if (player.playbackState == Player.STATE_ENDED) usualEnd(item) else syncPosition()
+    }
+
+    /**
+     * "Delete…": the offer goes and the file's row id and a name for it come back, for the app's own confirmation.
+     * Nothing is deleted here. Null when the item cannot be offered.
+     */
+    fun answerDelete(): Pair<Long, String>? {
+        deleteAnswered = true
+        state.deleteOffer = false
+        countdown?.cancel()
+        val item = state.item?.takeIf(AfterEndRules::canOfferDelete) ?: return null
+        val id = item.fileRowId ?: return null
+        return id to listOfNotNull(item.title, item.subtitle?.takeIf { it.isNotBlank() }).joinToString(" ")
     }
 
     /** After the credits mark, a save inside the credits would only undo it; one well before them is a real place. */
@@ -613,6 +679,23 @@ internal class PlayerSession(context: Context) {
         stopTicker()
         markFinished(item)
         state.nextHint = false
+        val step = AfterEndRules.atEnd(
+            choice = state.settings.afterVideoEnds,
+            sleepsAtEnd = sleepsAtEpisodeEnd(),
+            hasNext = item.next != null,
+            fullWindow = fullWindow(),
+            canDelete = AfterEndRules.canOfferDelete(item),
+            answered = deleteAnswered,
+        )
+        when (step) {
+            EndStep.OFFER_DELETE -> showDeleteOffer()
+            EndStep.PLAY_NEXT -> playNext()
+            EndStep.USUAL -> usualEnd(item)
+        }
+    }
+
+    /** The end as it always was: the sleep timer, then the next-episode card, then closing. */
+    private fun usualEnd(item: PlaybackItem) {
         val sleepsHere = sleepsAtEpisodeEnd()
         when (EpisodeEnd.atEnd(sleepsHere, item.next != null, onScreen)) {
             EndAction.STAY_PAUSED -> {
@@ -1478,6 +1561,8 @@ internal class PlayerSession(context: Context) {
     private suspend fun applySettings(settings: AppSettings) {
         state.settings = settings
         engine.night.enabled = settings.nightAudio
+        engine.evenLoudness.enabled = settings.evenLoudness && Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+        applyEqualiser(settings)
         val path = settings.subtitleFontPath
         if (path != loadedFontPath) {
             loadedFontPath = path
@@ -1485,6 +1570,51 @@ internal class PlayerSession(context: Context) {
             engine.setCustomSubtitleFont(bytes)
         }
     }
+
+    // ---- Volume boost and equaliser (owner requests of 2026-11-29) --------------------------------
+
+    /** Each new video starts at 100 % unless the owner keeps the boost. The effects follow the session id. */
+    private fun startAudioEffects() {
+        setBoost(VolumeBoost.forNewVideo(state.boost, state.settings.keepVolumeBoost))
+        engine.effects.attach(player.audioSessionId)
+        publishEqualiser()
+    }
+
+    /** [boost] is 1 for none up to 2 for 200 %. The volume swipe sets it past the top of the system volume. */
+    fun setBoost(boost: Float) {
+        val value = boost.coerceIn(1f, VolumeBoost.MAX)
+        state.boost = value
+        engine.effects.setBoost(VolumeBoost.gainMb(value))
+    }
+
+    private fun applyEqualiser(settings: AppSettings) {
+        val request = if (settings.equaliserOn) {
+            settings.equaliserChoice().let { EqualiserRequest(it?.preset, it?.bands) }
+        } else {
+            null
+        }
+        sendEqualiser(request)
+    }
+
+    private fun sendEqualiser(request: EqualiserRequest?) {
+        if (equaliserSentOnce && request == equaliserSent) return
+        equaliserSentOnce = true
+        equaliserSent = request
+        engine.effects.setEqualiser(request)
+        publishEqualiser()
+    }
+
+    private fun publishEqualiser() {
+        state.equaliser = engine.effects.equaliser
+        state.equaliserFailed = engine.effects.equaliserFailed
+    }
+
+    /** Bands moved by hand are heard at once; [saveEqualiser] stores them when the finger lets go. */
+    fun previewEqualiser(levels: List<Int>) = sendEqualiser(EqualiserRequest(null, levels))
+
+    fun saveEqualiser(choice: EqualiserChoice?) = updateSettings { it.withEqualiser(choice) }
+
+    fun setEqualiserOn(on: Boolean) = updateSettings { it.copy(equaliserOn = on) }
 
     fun updateSettings(change: (AppSettings) -> AppSettings) {
         writes.launch { runCatching { services.settings.update(change) } }
@@ -1530,6 +1660,12 @@ internal class PlayerSession(context: Context) {
 
     /** F-P10: each Bluetooth device keeps its own delay. The phone speaker keeps none. */
     private fun refreshAudioRoute() {
+        // The phone's loudness controller may write its own values for the new output; the stronger ones go back on.
+        routeJob?.cancel()
+        routeJob = main.launch {
+            delay(ROUTE_SETTLE_MS)
+            engine.evenLoudness.reapply()
+        }
         val device = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type in BLUETOOTH_OUTPUTS }
         val key = device?.let { "${it.productName}|${it.type}" }
         if (key == bluetoothKey) return
@@ -1656,6 +1792,9 @@ internal class PlayerSession(context: Context) {
         previews.close()
         player.stop()
         player.clearMediaItems()
+        engine.effects.release()
+        state.equaliser = null
+        state.deleteOffer = false
         state.item = null
         state.isPlaying = false
         state.finished = false
@@ -1724,6 +1863,9 @@ internal class PlayerSession(context: Context) {
             .build()
 
         const val TICK_MS = 250L
+
+        /** How long an output change may take before the phone's loudness values settle. */
+        const val ROUTE_SETTLE_MS = 500L
         const val SAVE_EVERY_MS = 5_000L
         const val COUNTDOWN_SECONDS = 10
 

@@ -33,4 +33,11 @@ class AppLinksTest {
         assertEquals(false, AppLinks.shouldOpen(listOf(Route.Tour(setup = true)), keys))
         assertEquals(true, AppLinks.shouldOpen(listOf(Route.Tabs, Route.Tour(setup = false)), keys))
     }
+
+    @Test
+    fun theDeleteLinkOpensNoPageAndNeedsItsOwnAction() {
+        // It opens the delete confirmation over whatever page is there, never a page of its own.
+        assertNull(AppLinks.routeOf(AppLinks.ACTION_DELETE_FILE))
+        assertNull(AppLinks.deleteOf(null))
+    }
 }

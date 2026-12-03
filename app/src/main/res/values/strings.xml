@@ -718,4 +718,39 @@
         <item>T</item>
         <item>F</item>
     </string-array>
+
+    <!-- Player plus (owner requests of 2026-11-29) -->
+    <string name="app_settings_player_buttons">Player buttons</string>
+    <string name="app_player_buttons_hint">Choose the buttons under the video and their order</string>
+    <string name="app_player_buttons_section">Buttons</string>
+    <string name="app_player_buttons_note">Drag a button by its handle to change its place. Play, the seek bar, back, lock and ⋮ always stay. A button that is off is still in the player’s ⋮ menu.</string>
+    <string name="app_button_subtitles">Subtitles</string>
+    <string name="app_button_subtitles_hint">Tracks, look and online search</string>
+    <string name="app_button_audio">Audio</string>
+    <string name="app_button_audio_hint">Tracks, delay and equaliser</string>
+    <string name="app_button_speed">Speed</string>
+    <string name="app_button_speed_hint">Playback speed</string>
+    <string name="app_button_fit">Picture size</string>
+    <string name="app_button_fit_hint">Fit, fill, 16:9, 4:3 and crop</string>
+    <string name="app_button_episodes">Episodes</string>
+    <string name="app_button_episodes_hint">Shown for series only</string>
+    <string name="app_button_screenshot">Screenshot</string>
+    <string name="app_button_screenshot_hint">Saves the frame on screen. Never in the private folder.</string>
+    <string name="app_button_sleep">Sleep timer</string>
+    <string name="app_button_sleep_hint">Stops playback after a while</string>
+    <string name="app_button_abloop">A-B repeat</string>
+    <string name="app_button_abloop_hint">Repeats a part of the video</string>
+    <string name="app_button_rotate">Rotate screen</string>
+    <string name="app_button_rotate_hint">Switches between landscape and portrait</string>
+    <string name="app_after_end">After a video ends</string>
+    <string name="app_after_end_hint">Deleting always asks you first, and never covers the private folder.</string>
+    <string name="app_after_end_nothing">Nothing</string>
+    <string name="app_after_end_next">Play the next one</string>
+    <string name="app_after_end_delete">Offer to delete the file</string>
+    <string name="app_keep_boost">Keep the volume boost</string>
+    <string name="app_keep_boost_hint" formatted="false">In the player, swipe up past full volume to reach 200%. When this is off, every video starts at 100%.</string>
+    <string name="app_even_loudness">Even out loudness</string>
+    <string name="app_even_loudness_hint">Uses the phone’s loudness control on tracks that carry loudness data. Applies from the next video.</string>
+    <string name="app_equaliser">Equaliser</string>
+    <string name="app_equaliser_hint">For every video. Presets and bands are in the player’s audio menu.</string>
 </resources>

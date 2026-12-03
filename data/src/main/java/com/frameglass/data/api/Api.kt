@@ -466,6 +466,19 @@ data class AppSettings(
      */
     val updateAutoCheck: Boolean = true,
     // ---- End of updates. ----
+    // ---- Player plus (owner requests of 2026-11-29). Keep this block whole; see ApiPlayerPlus.kt. ----
+    /** The player's optional buttons as PlayerButtons writes them. Null until the owner changes them: the default row. */
+    val playerButtons: String? = null,
+    /** A volume boost above 100 % carries over to the next video. Off: every video starts at 100 %. */
+    val keepVolumeBoost: Boolean = false,
+    /** Android 15 and later: stronger loudness control for audio tracks that carry loudness data. */
+    val evenLoudness: Boolean = false,
+    val afterVideoEnds: AfterVideoEnds = AfterVideoEnds.NOTHING,
+    /** The equaliser applies to every video while this is on. Turning it off keeps [equaliser]. */
+    val equaliserOn: Boolean = false,
+    /** The equaliser's setting as EqualiserChoice writes it. Null until the owner picks: the device's flat bands. */
+    val equaliser: String? = null,
+    // ---- End of player plus. ----
 )
 
 interface SettingsRepository {
