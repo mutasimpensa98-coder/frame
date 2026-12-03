@@ -196,10 +196,12 @@ internal object SettingsPrefs {
     private fun writePlayerPlus(p: MutablePreferences, s: AppSettings) {
         val buttons = PlayerButtons.normalise(s.playerButtons)
         if (buttons == null) p.remove(Prefs.playerButtons) else p[Prefs.playerButtons] = buttons
-        p[Prefs.keepVolumeBoost] = s.keepVolumeBoost
-        p[Prefs.evenLoudness] = s.evenLoudness
-        p[Prefs.afterVideoEnds] = s.afterVideoEnds.name
-        p[Prefs.equaliserOn] = s.equaliserOn
+        // Written only once they differ from the default, so a default that changes later reaches this phone.
+        val default = AppSettings()
+        if (s.keepVolumeBoost == default.keepVolumeBoost) p.remove(Prefs.keepVolumeBoost) else p[Prefs.keepVolumeBoost] = s.keepVolumeBoost
+        if (s.evenLoudness == default.evenLoudness) p.remove(Prefs.evenLoudness) else p[Prefs.evenLoudness] = s.evenLoudness
+        if (s.afterVideoEnds == default.afterVideoEnds) p.remove(Prefs.afterVideoEnds) else p[Prefs.afterVideoEnds] = s.afterVideoEnds.name
+        if (s.equaliserOn == default.equaliserOn) p.remove(Prefs.equaliserOn) else p[Prefs.equaliserOn] = s.equaliserOn
         val equaliser = EqualiserChoice.normalise(s.equaliser)
         if (equaliser == null) p.remove(Prefs.equaliser) else p[Prefs.equaliser] = equaliser
     }

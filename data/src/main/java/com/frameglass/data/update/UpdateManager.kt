@@ -20,6 +20,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -199,6 +201,8 @@ internal class UpdateManager(
         if (!apks.canInstall()) return moveToNow(UpdateStep.NeedsPermission)
         val file = File(dir, UpdateRules.apkName(release.versionCode))
         if (!file.isFile && !download(release, file)) return
+        // Cancel tapped as the last bytes came in: the file is whole and stays for the next try, and nothing installs.
+        if (!currentCoroutineContext().isActive) return moveToNow(UpdateStep.Idle)
         moveToNow(UpdateStep.Verifying)
         val app = synchronized(guard) { installed } ?: return fail(UpdateError.INSTALL)
         val verdict = UpdateRules.verify(apks.inspect(file), app, release.apkBytes, file.length())
@@ -213,19 +217,26 @@ internal class UpdateManager(
     private suspend fun download(release: AppRelease, file: File): Boolean {
         val total = release.apkBytes
         var shown = 0L
+        // The reports come on OkHttp's thread, which may still be draining bytes after the download was cancelled
+        // or has ended. One that arrives then must not put "Downloading" back over what came after.
+        var live = true
         moveToNow(UpdateStep.Downloading(0, total))
         val result = try {
             client.download(release, file) { bytes ->
                 if (bytes - shown >= PROGRESS_STEP_BYTES || bytes == total) {
                     shown = bytes
-                    moveToNow(UpdateStep.Downloading(bytes, total))
+                    synchronized(guard) { if (live) moveTo(UpdateStep.Downloading(bytes, total)) }
                 }
             }
         } catch (stopped: CancellationException) {
+            synchronized(guard) {
+                live = false
+                moveTo(UpdateStep.Idle)
+            }
             file.delete()
-            moveToNow(UpdateStep.Idle)
             throw stopped
         }
+        synchronized(guard) { live = false }
         if (result is NetResult.Failure) {
             file.delete()
             fail(UpdateError.DOWNLOAD)

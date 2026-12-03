@@ -222,4 +222,23 @@ class PlayerPlusTest {
         assertEquals(chosen().afterVideoEnds, back.afterVideoEnds)
         assertEquals(chosen().equaliser, back.equaliser)
     }
+
+    @Test
+    fun aDefaultIsNotFrozenIntoTheSettingsFile() {
+        // Saving any setting must not write the defaults of the others, or a default changed later never reaches this phone.
+        val file = mutablePreferencesOf()
+        SettingsPrefs.write(file, AppSettings(cinemaMode = true))
+        for (name in listOf("keepVolumeBoost", "evenLoudness", "equaliserOn")) {
+            assertFalse(name, file.contains(booleanPreferencesKey(name)))
+        }
+        assertFalse(file.contains(stringPreferencesKey("afterVideoEnds")))
+        // What the owner chose is written, read back, and removed again when it returns to the default.
+        val chosen = AppSettings(keepVolumeBoost = true, equaliserOn = true, afterVideoEnds = AfterVideoEnds.OFFER_DELETE)
+        SettingsPrefs.write(file, chosen)
+        assertEquals(chosen, SettingsPrefs.read(file))
+        SettingsPrefs.write(file, AppSettings())
+        assertFalse(file.contains(booleanPreferencesKey("keepVolumeBoost")))
+        assertFalse(file.contains(stringPreferencesKey("afterVideoEnds")))
+        assertEquals(AppSettings(), SettingsPrefs.read(file))
+    }
 }
