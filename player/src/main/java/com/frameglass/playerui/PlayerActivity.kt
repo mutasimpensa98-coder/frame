@@ -35,6 +35,9 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.annotation.StringRes
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.content.FileProvider
@@ -46,6 +49,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.Cue
 import androidx.media3.common.text.CueGroup
@@ -57,7 +61,10 @@ import androidx.media3.ui.SubtitleView
 import com.frameglass.data.api.AppLocale
 import com.frameglass.data.api.AppSettings
 import com.frameglass.data.api.PlayRef
+import com.frameglass.engine.AudioEffects
 import com.frameglass.engine.CueBidi
+import com.frameglass.engine.HdrKind
+import com.frameglass.engine.VideoFacts
 import com.frameglass.engine.FrameGrabber
 import com.frameglass.engine.FramePlayer
 import com.google.common.util.concurrent.ListenableFuture
@@ -92,7 +99,14 @@ class PlayerActivity : ComponentActivity(), PlayerActions, PlayerWindow {
     private var ownScreenOpenedAt = -OWN_SCREEN_WINDOW_MS
     private var rotated = false
     private var videoAspect = 0f
-    private var volumeLevel = NO_LEVEL
+    /** The finger's place on the volume scale during a swipe, past 1 into the boost (VolumeBoost). */
+    private var volumeRaw = NO_LEVEL
+
+    /** Whether the phone has the effect the boost needs. Asked once. */
+    private val boostAvailable by lazy { AudioEffects.boostListed() }
+
+    /** The video playing now is HDR, by its selected track (F-P20). */
+    private var videoIsHdr by mutableStateOf(false)
     private var cueSizePx = 0f
     private var defaultTypeface: Typeface? = null
 
@@ -127,6 +141,12 @@ class PlayerActivity : ComponentActivity(), PlayerActions, PlayerWindow {
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) = applyVideoSize(videoSize)
+
+        override fun onTracksChanged(tracks: Tracks) {
+            val video = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
+            val format = video?.let { group -> (0 until group.length).firstOrNull(group::isTrackSelected)?.let(group::getTrackFormat) }
+            videoIsHdr = VideoFacts.hdr(format).kind != HdrKind.SDR
+        }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             if (mediaItem != null) popUpGate.onLoaded()
@@ -284,6 +304,12 @@ class PlayerActivity : ComponentActivity(), PlayerActions, PlayerWindow {
         lifecycleScope.launch {
             snapshotFlow { state.finished }.collect { if (it) finish() }
         }
+        // «وضوح الأزرار فوق فيديو HDR»: less headroom while anything is drawn over an HDR video, none held back alone.
+        lifecycleScope.launch {
+            snapshotFlow { HdrHeadroom.choose(videoIsHdr, overlayShown()) }.collect { headroom ->
+                SurfaceHeadroom.set(stage.surface, headroom)
+            }
+        }
         // A video that cannot play has its reason to show, so a pop-up asked for it stays a full window.
         lifecycleScope.launch {
             snapshotFlow { state.failure }.collect { if (it != null) dropPopUp() }
@@ -319,6 +345,15 @@ class PlayerActivity : ComponentActivity(), PlayerActions, PlayerWindow {
                 showSecondCues(secondCues)
             }
         }
+    }
+
+    /** Anything of the app drawn over the video: controls, a sheet, a card, a level or a message. */
+    private fun overlayShown(): Boolean {
+        val state = session.state
+        return !ui.inPip && (
+            ui.controlsVisible || ui.sheet != null || ui.feedback != null || ui.scrub != null || ui.unlockVisible ||
+                state.next != null || state.nextHint || state.deleteOffer || state.segment != null || state.failure != null
+            )
     }
 
     private data class Picture(val mode: AspectMode, val zoom: Float, val panX: Float, val panY: Float)
@@ -627,6 +662,7 @@ class PlayerActivity : ComponentActivity(), PlayerActions, PlayerWindow {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         ui.inPip = isInPictureInPictureMode
+        session.setPictureInPicture(isInPictureInPictureMode)
         if (isInPictureInPictureMode) {
             PlaybackHost.popUp = playInPopUp
             // Reached by the pop-up row, or by leaving the app while it waited: either way the wait is over.
@@ -765,16 +801,26 @@ class PlayerActivity : ComponentActivity(), PlayerActions, PlayerWindow {
         Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, SYSTEM_BRIGHTNESS_MAX / 2) /
             SYSTEM_BRIGHTNESS_MAX.toFloat()
 
+    /**
+     * Returns 0 to 1 over the system volume, and on to 2 for a boost of up to 200 % (owner request of 2026-11-29).
+     * The boost exists only at full system volume: a swipe that starts lower starts with no boost.
+     */
     override fun adjustVolume(delta: Float): Float {
         val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        if (volumeLevel < 0f) volumeLevel = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) / max.toFloat()
-        volumeLevel = (volumeLevel + delta).coerceIn(0f, 1f)
-        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, (volumeLevel * max).roundToInt(), 0)
-        return volumeLevel
+        if (volumeRaw < 0f) {
+            val system = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) / max.toFloat()
+            volumeRaw = if (system >= 1f) VolumeBoost.rawOf(session.state.boost) else system
+        }
+        val top = if (boostAvailable) VolumeBoost.MAX_RAW else 1f
+        volumeRaw = (volumeRaw + delta).coerceIn(0f, top)
+        val level = VolumeBoost.levelOf(volumeRaw)
+        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, (min(level, 1f) * max).roundToInt(), 0)
+        session.setBoost(VolumeBoost.boostOf(level))
+        return level
     }
 
     override fun endLevelGesture() {
-        volumeLevel = NO_LEVEL
+        volumeRaw = NO_LEVEL
     }
 
     override fun pinch(zoomChange: Float, panX: Float, panY: Float) {
@@ -819,6 +865,16 @@ class PlayerActivity : ComponentActivity(), PlayerActions, PlayerWindow {
             }.getOrDefault(false)
             ui.show(getString(if (saved) R.string.player_screenshot_saved else R.string.player_screenshot_failed))
         }
+    }
+
+    /**
+     * The owner chose "Delete…" on the offer at the end. The app's own confirmation takes over in the main window,
+     * where nothing goes before its red confirm; the player closes, as it does at the end of a video.
+     */
+    override fun deleteFinished() {
+        val (fileRowId, name) = session.answerDelete() ?: return
+        val intent = deleteFileIntent(fileRowId, name) ?: return
+        runCatching { startActivity(intent) }.onSuccess { exit() }
     }
 
     override fun openElsewhere() {

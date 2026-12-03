@@ -15,6 +15,7 @@ import com.frameglass.data.api.AppSettings
 import com.frameglass.data.api.PlaybackItem
 import com.frameglass.data.api.SkipSegment
 import com.frameglass.data.api.SubtitleSites
+import com.frameglass.engine.EqualiserInfo
 
 internal enum class FailureKind { MISSING, UNSUPPORTED, DAMAGED, INCOMPLETE, OTHER }
 
@@ -109,6 +110,19 @@ internal class PlayerState {
     /** Set by the manual mark in the More sheet, so the row can offer the opposite. */
     var markedWatched by mutableStateOf(false)
 
+    // ---- Player plus (owner requests of 2026-11-29) ----
+    /** The volume boost: 1 is none, 2 is 200 %. Kept by the session, so it can carry over to the next video. */
+    var boost by mutableFloatStateOf(1f)
+
+    /** The card that asks whether to delete the file just finished («بعد انتهاء الفيديو»). */
+    var deleteOffer by mutableStateOf(false)
+
+    /** The equaliser as the device has it now, or null while it is off. */
+    var equaliser by mutableStateOf<EqualiserInfo?>(null)
+
+    /** The device refused to make an equaliser, so the audio sheet hides it. */
+    var equaliserFailed by mutableStateOf(false)
+
     fun clearForNewItem() {
         failure = null
         finished = false
@@ -136,6 +150,7 @@ internal class PlayerState {
         videoDecoder = ""
         audioDecoder = ""
         markedWatched = false
+        deleteOffer = false
     }
 }
 
@@ -146,6 +161,7 @@ internal enum class PlayerSheet(@StringRes val title: Int, val parent: PlayerShe
     SUBTITLE_ONLINE(R.string.player_online_title, SUBTITLES),
     SECOND_SUBTITLE(R.string.player_second_subtitle, SUBTITLES),
     AUDIO(R.string.player_audio),
+    EQUALISER(R.string.player_equaliser, AUDIO),
     SPEED(R.string.player_speed_title),
     EPISODES(R.string.player_episodes),
     MORE(R.string.player_more),
@@ -255,4 +271,7 @@ internal interface PlayerActions {
     fun pickFont()
     fun screenshot(withSubtitles: Boolean)
     fun openElsewhere()
+
+    /** «بعد انتهاء الفيديو»: the owner asked to delete the finished file. The app's own confirmation takes over. */
+    fun deleteFinished()
 }

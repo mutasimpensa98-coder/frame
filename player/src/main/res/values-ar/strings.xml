@@ -225,4 +225,19 @@
     <string name="player_credits_here">شارة النهاية تبدأ هنا</string>
     <string name="player_credits_here_note">للمسلسل كله. تظهر بطاقة الحلقة التالية عند هذه اللحظة.</string>
     <string name="player_credits_forget">مسح علامة شارة النهاية</string>
+
+    <!-- Player plus (owner requests of 2026-11-29) -->
+    <string name="player_equaliser">المعادل الصوتي</string>
+    <string name="player_equaliser_on">مفعّل</string>
+    <string name="player_equaliser_off">متوقف</string>
+    <string name="player_equaliser_note">لكل الفيديوهات</string>
+    <string name="player_equaliser_missing">تعذّر تشغيل المعادل الصوتي على هذا الهاتف</string>
+    <string name="player_equaliser_flat">بدون تعديل</string>
+    <string name="player_equaliser_custom">ترددات معدّلة يدوياً. اختر إعداداً جاهزاً لاستبدالها.</string>
+    <string name="player_equaliser_hz">%1$d هرتز</string>
+    <string name="player_equaliser_khz">%1$s كيلوهرتز</string>
+    <string name="player_equaliser_db">%1$s ديسيبل</string>
+    <string name="player_delete_offer">انتهى الفيديو. هل تحذف هذا الملف؟</string>
+    <string name="player_delete_offer_keep">إبقاء</string>
+    <string name="player_delete_offer_delete">حذف…</string>
 </resources>

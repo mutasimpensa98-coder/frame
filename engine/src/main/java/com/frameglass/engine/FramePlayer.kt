@@ -18,6 +18,7 @@ import androidx.media3.exoplayer.Renderer
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ExtractorsFactory
@@ -65,6 +66,12 @@ class FramePlayer(context: Context, val config: EngineConfig = EngineConfig()) {
 
     val tap = RmsTapProcessor()
     val night = NightAudioProcessor()
+
+    /** Volume boost and equaliser on the audio session. The session attaches them and sets what they do. */
+    val effects = AudioEffects()
+
+    /** Android 15 and later: stronger loudness control for the decoders that support it. */
+    val evenLoudness = EvenLoudness()
     val assHandler = AssHandler(config.assRenderType, AssHandlerConfig(cacheSize = config.cacheSizeMb, maxRenderPixels = config.maxRenderPixels))
     val decoderManager = DecoderManager()
     var delaySink: DelayAudioSink? = null
@@ -81,6 +88,16 @@ class FramePlayer(context: Context, val config: EngineConfig = EngineConfig()) {
                     .setAudioProcessors(arrayOf<AudioProcessor>(night, tap))
                     .build()
                 return DelayAudioSink(sink).also { delaySink = it }
+            }
+
+            // Every MediaCodec audio decoder is noted, so even loudness can reach it. Video decoders pass untouched.
+            override fun getCodecAdapterFactory(): MediaCodecAdapter.Factory {
+                val base = super.getCodecAdapterFactory()
+                return MediaCodecAdapter.Factory { configuration ->
+                    base.createAdapter(configuration).also { adapter ->
+                        if (MimeTypes.isAudio(configuration.format.sampleMimeType)) evenLoudness.track(adapter)
+                    }
+                }
             }
 
             // DecoderManager requires the player's renderer list to equal the one it wrapped, so
@@ -119,6 +136,10 @@ class FramePlayer(context: Context, val config: EngineConfig = EngineConfig()) {
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 addBundledFont()
+            }
+
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                effects.attach(audioSessionId)
             }
         })
     }
@@ -223,6 +244,7 @@ class FramePlayer(context: Context, val config: EngineConfig = EngineConfig()) {
     }
 
     fun release() {
+        effects.release()
         clearLiveScript()
         decoderManager.detach()
         player.release()
