@@ -3,20 +3,28 @@ package com.frameglass.data
 import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.util.Log
+import com.frameglass.data.api.AppUpdates
 import com.frameglass.data.api.FrameServices
 import com.frameglass.data.api.LibraryRepository
 import com.frameglass.data.api.MediaManager
 import com.frameglass.data.api.OnlineSubtitles
 import com.frameglass.data.api.PlaybackRepository
+import com.frameglass.data.api.Playlists
+import com.frameglass.data.api.PlaylistsOwner
 import com.frameglass.data.api.PrivateVault
 import com.frameglass.data.api.SettingsRepository
+import com.frameglass.data.api.UpdatesOwner
 import com.frameglass.data.backup.AutoBackupManager
 import com.frameglass.data.backup.BackupManager
 import com.frameglass.data.db.FrameDb
 import com.frameglass.data.logic.Clock
 import com.frameglass.data.logic.SystemClock
+import com.frameglass.data.logic.UpdateRules
 import com.frameglass.data.meta.AppLanguage
 import com.frameglass.data.meta.CacheSweeper
 import com.frameglass.data.meta.MetadataPipeline
@@ -31,6 +39,7 @@ import com.frameglass.data.repo.MediaManagerImpl
 import com.frameglass.data.repo.NetConfigImpl
 import com.frameglass.data.repo.OnlineSubtitlesImpl
 import com.frameglass.data.repo.PlaybackRepositoryImpl
+import com.frameglass.data.repo.PlaylistsImpl
 import com.frameglass.data.repo.PrivateVaultImpl
 import com.frameglass.data.repo.ResourceLabels
 import com.frameglass.data.repo.SettingsStore
@@ -51,6 +60,9 @@ import com.frameglass.data.scan.Volumes
 import com.frameglass.data.scan.WorkScheduler
 import com.frameglass.data.secure.KeyVault
 import com.frameglass.data.secure.VaultAuth
+import com.frameglass.data.update.AndroidApkTools
+import com.frameglass.data.update.LedgerFile
+import com.frameglass.data.update.UpdateManager
 import com.frameglass.net.Net
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineName
@@ -74,7 +86,7 @@ object FrameData {
 }
 
 /** The manual container per section 4.2: no Hilt. Workers reach it through [of]. */
-internal class DataServices(context: Context, clock: Clock) : FrameServices {
+internal class DataServices(context: Context, clock: Clock) : FrameServices, UpdatesOwner, PlaylistsOwner {
     /** Offline playback never depends on background work, so a failure here is logged and must not crash the app. */
     val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO + CoroutineName("frame-data") +
@@ -162,6 +174,28 @@ internal class DataServices(context: Context, clock: Clock) : FrameServices {
     }
 
     override val vault: PrivateVault get() = privateFolder.value
+
+    /** Owner request of 2026-11-29. Its state lives in no-backup storage and its downloads in the cache. */
+    val updateManager: UpdateManager by lazy {
+        UpdateManager(
+            scope = scope,
+            client = { Net.updates(config) },
+            autoCheck = { settingsStore.current().updateAutoCheck },
+            clock = clock,
+            apks = AndroidApkTools(context),
+            ledgerFile = LedgerFile(File(context.noBackupFilesDir, "updates.json")),
+            dir = File(context.cacheDir, "updates"),
+            supported = context.packageName == UpdateRules.FRAME_PACKAGE,
+            permission = {
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+            },
+        )
+    }
+
+    override val updates: AppUpdates get() = updateManager
+
+    /** Owner request of 2026-11-29: the owner's own lists of videos, and the queues made from a folder or a list. */
+    override val playlists: Playlists by lazy { PlaylistsImpl(db, snapshots, labels, clock) }
 
     override val subtitles: OnlineSubtitles by lazy {
         OnlineSubtitlesImpl(db, settingsStore, config, subtitleClient, sidecarLabels, AutoTried(File(context.filesDir, "subs-auto")))

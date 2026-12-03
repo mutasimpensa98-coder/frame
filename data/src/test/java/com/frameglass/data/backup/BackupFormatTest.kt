@@ -226,6 +226,31 @@ class BackupFormatTest {
     }
 
     @Test
+    fun theOwnersRatingSurvivesABackup() {
+        val saved = doc.copy(titles = listOf(title.copy(myRating = 8)))
+        assertEquals(8, read(zip(BackupCodec.encode(saved), cover)).doc.titles.single().myRating)
+        val none = doc.copy(titles = listOf(title.copy(myRating = BackupCodec.NOT_RATED)))
+        assertEquals(BackupCodec.NOT_RATED, read(zip(BackupCodec.encode(none), cover)).doc.titles.single().myRating)
+    }
+
+    @Test
+    fun aBackupWrittenBeforeRatingsStillRestores() {
+        val full = Json.parseToJsonElement(BackupCodec.encode(doc.copy(titles = listOf(title.copy(myRating = 4))))).jsonObject
+        val titles = full.getValue("titles").jsonArray.map { JsonObject(it.jsonObject - "myRating") }
+        val older = JsonObject(full + ("titles" to JsonArray(titles))).toString()
+        assertFalse(older.contains("myRating"))
+        val decoded = BackupCodec.decode(older)
+        BackupCodec.validate(decoded, setOf("covers/t5.jpg"))
+        assertEquals(null, decoded.titles.single().myRating)
+    }
+
+    @Test
+    fun rejectsARatingOutOfRange() {
+        invalid(doc.copy(titles = listOf(title.copy(myRating = 11))))
+        invalid(doc.copy(titles = listOf(title.copy(myRating = -1))))
+    }
+
+    @Test
     fun aBackupWrittenBeforeFavoritesStillRestores() {
         val full = Json.parseToJsonElement(BackupCodec.encode(doc)).jsonObject
         val titles = full.getValue("titles").jsonArray.map { JsonObject(it.jsonObject - "favorite") }
@@ -565,5 +590,89 @@ class BackupFormatTest {
     @Test
     fun aBackupWithNothingPrivateIsUnchanged() {
         assertEquals(doc, BackupPrivacy.strip(doc, emptySet(), emptySet()))
+    }
+
+    // ---- Playlists (owner request of 2026-11-29) ----
+
+    private fun saved(fileId: String, name: String = "video $fileId") = BackupPlaylistItem(fileId, name, 60_000, 9)
+
+    private val evening = BackupPlaylist("Evening", createdAt = 1, updatedAt = 2, items = listOf(saved("abc"), saved("def")))
+
+    @Test
+    fun playlistsSurviveABackupInTheirOrder() {
+        val lists = listOf(evening, BackupPlaylist("قائمة السهرة", 3, 4, emptyList()))
+        val decoded = read(zip(BackupCodec.encode(doc.copy(playlists = lists)), cover)).doc
+        assertEquals(lists, decoded.playlists)
+        assertEquals(listOf("abc", "def"), decoded.playlists!!.first().items.map { it.fileId })
+    }
+
+    @Test
+    fun aBackupWrittenBeforePlaylistsStillRestoresAndKeepsThePhonesLists() {
+        val full = Json.parseToJsonElement(BackupCodec.encode(doc.copy(playlists = listOf(evening)))).jsonObject
+        val older = JsonObject(full - "playlists").toString()
+        assertFalse(older.contains("playlists"))
+        val decoded = read(zip(older, cover)).doc
+        assertEquals(null, decoded.playlists)
+        // Nothing is made and nothing is added to: the phone's lists stay exactly as they are.
+        val onPhone = listOf(PhonePlaylist(1, "Mine", listOf("x", "y")))
+        assertEquals(PlaylistRestore(emptyList(), emptyMap()), BackupPlaylists.plan(decoded.playlists, onPhone, emptySet()))
+    }
+
+    @Test
+    fun aBackupWithNoPlaylistsTakesNoneOfThePhonesAway() {
+        val onPhone = listOf(PhonePlaylist(1, "Mine", listOf("x")))
+        assertEquals(PlaylistRestore(emptyList(), emptyMap()), BackupPlaylists.plan(emptyList(), onPhone, emptySet()))
+    }
+
+    @Test
+    fun aSavedListThePhoneLacksIsMadeNew() {
+        val plan = BackupPlaylists.plan(listOf(evening), listOf(PhonePlaylist(1, "Mine", listOf("x"))), emptySet())
+        assertEquals(listOf(evening), plan.create)
+        assertTrue(plan.append.isEmpty())
+    }
+
+    @Test
+    fun aSavedListThePhoneHasGivesItOnlyTheVideosItLacks() {
+        val onPhone = listOf(PhonePlaylist(4, "Evening", listOf("def", "new")))
+        val plan = BackupPlaylists.plan(listOf(evening), onPhone, emptySet())
+        assertTrue(plan.create.isEmpty())
+        assertEquals(mapOf(4L to listOf(saved("abc"))), plan.append)
+        // Restoring the same backup again adds nothing more.
+        val after = listOf(PhonePlaylist(4, "Evening", listOf("def", "new", "abc")))
+        assertEquals(PlaylistRestore(emptyList(), emptyMap()), BackupPlaylists.plan(listOf(evening), after, emptySet()))
+    }
+
+    @Test
+    fun twoSavedListsOfOneNameRestoreAsOne() {
+        val again = BackupPlaylist("Evening", 5, 6, listOf(saved("def"), saved("ghi")))
+        val plan = BackupPlaylists.plan(listOf(evening, again), emptyList(), emptySet())
+        assertEquals(listOf("abc", "def", "ghi"), plan.create.single().items.map { it.fileId })
+    }
+
+    @Test
+    fun aVideoThatIsPrivateNowStaysOutOfARestoredList() {
+        val plan = BackupPlaylists.plan(listOf(evening), emptyList(), vaulted = setOf("abc"))
+        assertEquals(listOf("def"), plan.create.single().items.map { it.fileId })
+        val held = BackupPlaylists.plan(listOf(evening), listOf(PhonePlaylist(4, "Evening", emptyList())), vaulted = setOf("abc", "def"))
+        assertTrue(held.append.isEmpty())
+    }
+
+    @Test
+    fun noPlaylistInABackupNamesAPrivateVideo() {
+        val lists = listOf(BackupPlaylist("Evening", 1, 2, listOf(saved("private", "Secret night"), saved("abc"))))
+        val clean = BackupPrivacy.strip(withPrivate.copy(playlists = lists), titles = setOf(5), files = setOf("private"))
+        assertEquals(listOf("abc"), clean.playlists!!.single().items.map { it.fileId })
+        assertFalse(BackupCodec.encode(clean).contains("Secret"))
+        // A backup from before playlists has none to clean, and stays as it is.
+        assertEquals(null, BackupPrivacy.strip(withPrivate, titles = setOf(5), files = setOf("private")).playlists)
+    }
+
+    @Test
+    fun rejectsABadPlaylist() {
+        invalid(doc.copy(playlists = listOf(evening.copy(name = "  "))))
+        invalid(doc.copy(playlists = listOf(evening.copy(name = "x".repeat(200)))))
+        invalid(doc.copy(playlists = listOf(evening.copy(items = listOf(saved(""))))))
+        invalid(doc.copy(playlists = listOf(evening.copy(items = listOf(saved("abc").copy(durationMs = -1))))))
+        BackupCodec.validate(doc.copy(playlists = listOf(evening)), setOf("covers/t5.jpg"))
     }
 }

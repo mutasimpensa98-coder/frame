@@ -1,6 +1,7 @@
 package com.frameglass.player.model
 
 import com.frameglass.data.api.AppSettings
+import com.frameglass.data.api.FilterFacets
 import com.frameglass.data.api.FolderSort
 import com.frameglass.data.api.FolderView
 import com.frameglass.data.api.FoldersMode
@@ -11,6 +12,9 @@ import com.frameglass.data.api.LibrarySort
 import com.frameglass.data.api.RootFolderInfo
 import com.frameglass.data.api.ScanState
 import com.frameglass.data.api.TitleCard
+import com.frameglass.data.api.TitleFilters
+import com.frameglass.data.api.filterFacets
+import com.frameglass.data.api.refinedTitles
 import com.frameglass.data.api.foldersView
 import com.frameglass.data.api.refreshWithProgress
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +43,8 @@ private const val KeepAliveMillis = 5_000L
 internal data class LibraryQuery(
     val filter: LibraryFilter? = null,
     val sort: LibrarySort = LibrarySort.RECENT,
+    /** The filter sheet (owner request of 2026-11-29), on top of the chip. It stays when the chip changes. */
+    val filters: TitleFilters = TitleFilters(),
 )
 
 /**
@@ -86,10 +92,19 @@ internal class UiModel(
     val libraryQuery: StateFlow<LibraryQuery> = query.asStateFlow()
 
     val titles: StateFlow<List<TitleCard>?> = query
-        .map { it.filter to it.sort }
+        .map { Triple(it.filter, it.sort, it.filters) }
         .distinctUntilChanged()
-        .flatMapLatest { (filter, sort) -> if (filter == null) flowOf(null) else library.titles(filter, sort) }
+        .flatMapLatest { (filter, sort, filters) ->
+            if (filter == null) flowOf(null) else library.refinedTitles(filter, sort, filters)
+        }
         .stateIn(scope, sharing, null)
+
+    /** The genres and decades the filter sheet offers for the chip in view. */
+    val filterFacets: StateFlow<FilterFacets> = query
+        .map { it.filter }
+        .distinctUntilChanged()
+        .flatMapLatest { filter -> if (filter == null) flowOf(FilterFacets()) else library.filterFacets(filter) }
+        .stateIn(scope, sharing, FilterFacets())
 
     /** Null until the list has loaded, so a chip that depends on it is neither shown nor ruled out too early. */
     val hasAnime: StateFlow<Boolean?> = library.titles(LibraryFilter.ANIME, LibrarySort.RECENT)
@@ -125,6 +140,9 @@ internal class UiModel(
 
     /** The delete inside the private folder, which is for good and has a confirmation of its own. */
     val vaultDeletes = VaultDeleteFlow(services, scope)
+
+    /** "Add to playlist", from every menu and from the selection bar (owner request of 2026-11-29). */
+    val playlists = PlaylistFlow(services, scope)
 
     /** The swipe to refresh of Home and Library, with live progress and then its summary. */
     val refreshes = RefreshFlow(scope, start = { library.refreshWithProgress() })

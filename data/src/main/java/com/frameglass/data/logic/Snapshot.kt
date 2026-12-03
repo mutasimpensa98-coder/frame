@@ -2,6 +2,7 @@ package com.frameglass.data.logic
 
 import com.frameglass.data.api.AppSettings
 import com.frameglass.data.api.MatchState
+import com.frameglass.data.api.MyRating
 import com.frameglass.data.api.RatingInfo
 import com.frameglass.data.api.RatingSource
 import com.frameglass.data.api.TitleKind
@@ -119,6 +120,9 @@ internal class TitleInfo(
     val started: Boolean = playables.any { it.started }
     val watched: Boolean = playables.isNotEmpty() && playables.all { it.watched }
     val cover: String? get() = title.coverPath ?: title.framePath
+
+    /** The owner's own rating, 1 to 10, or null. */
+    val myRating: Int? get() = MyRating.valid(title.myRating)
     val matched: Boolean = title.matchState == MatchState.AUTO || title.matchState == MatchState.MANUAL
     val durationMs: Long = playables.maxOfOrNull { it.durationMs } ?: 0
     private val clipName: Boolean = playables.any { p -> p.files.any { it.nameKind == NameKinds.CLIP } }

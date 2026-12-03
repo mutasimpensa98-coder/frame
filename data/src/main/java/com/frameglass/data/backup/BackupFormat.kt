@@ -1,12 +1,19 @@
 package com.frameglass.data.backup
 
 import com.frameglass.data.api.AccentColor
+import com.frameglass.data.api.AfterVideoEnds
 import com.frameglass.data.api.AppSettings
 import com.frameglass.data.api.AutoSubtitleMode
 import com.frameglass.data.api.BarSections
 import com.frameglass.data.api.ChipOrder
+import com.frameglass.data.api.EqualiserChoice
 import com.frameglass.data.api.FoldersMode
+import com.frameglass.data.api.HomeRows
+import com.frameglass.data.api.SavedRows
 import com.frameglass.data.api.MatchState
+import com.frameglass.data.api.PlayerButtons
+import com.frameglass.data.api.PlaylistRules
+import com.frameglass.data.api.MyRating
 import com.frameglass.data.api.SegmentKind
 import com.frameglass.data.api.ThemeId
 import com.frameglass.data.api.ThemeMode
@@ -108,10 +115,79 @@ internal data class BackupSettings(
     val foldersMode: String? = null,
     val libraryChips: List<String>? = null,
     // ---- End of library layout. ----
+    // ---- Updates (owner request of 2026-11-29). One field; keep this block whole. ----
+    /** The automatic update check. Null in a backup written before it, which keeps what the phone holds. */
+    val updateAutoCheck: Boolean? = null,
+    // ---- End of updates. ----
+    // ---- Player plus (owner requests of 2026-11-29). Keep this block whole. ----
+    /**
+     * Null in a backup written before these settings, which keeps what the phone holds. The buttons and the
+     * equaliser are also null while the owner never changed them, and a value this build cannot read keeps the
+     * phone's too, as does an AfterVideoEnds name it does not know.
+     */
+    val playerButtons: String? = null,
+    val keepVolumeBoost: Boolean? = null,
+    val evenLoudness: Boolean? = null,
+    val afterVideoEnds: String? = null,
+    val equaliserOn: Boolean? = null,
+    val equaliser: String? = null,
+    // ---- End of player plus. ----
+    // ---- Library plus (owner requests of 2026-11-29). Keep this block whole. ----
+    /**
+     * Home's rows as HomeRows writes them, and the saved rows as SavedRows writes them. Null in a backup written
+     * before them, and when the owner never changed Home or saved no row: both keep what the phone holds. So does a
+     * value this build cannot read. Rows a later build wrote that this one does not know are skipped.
+     */
+    val homeRows: String? = null,
+    val savedRows: String? = null,
+    // ---- End of library plus. ----
 ) {
     /** [current] is what the phone holds now, for the fields an older backup does not have. */
-    fun toAppSettings(fontExists: Boolean, current: AppSettings) =
-        withLibraryLayout(withBar(withViews(base(fontExists, current), current), current), current)
+    fun toAppSettings(fontExists: Boolean, current: AppSettings): AppSettings {
+        val views = withViews(base(fontExists, current), current)
+        val layout = withLibraryLayout(withBar(views, current), current)
+        return withLibraryPlus(withPlayerPlus(withUpdates(layout, current), current), current)
+    }
+
+    // ---- Updates (owner request of 2026-11-29): restored and saved apart from the lists below. ----
+    private fun withUpdates(restored: AppSettings, current: AppSettings): AppSettings =
+        restored.copy(updateAutoCheck = updateAutoCheck ?: current.updateAutoCheck)
+
+    private fun updatesOf(s: AppSettings) = copy(updateAutoCheck = s.updateAutoCheck)
+    // ---- End of updates. ----
+
+    // ---- Player plus (owner requests of 2026-11-29): restored and saved apart from the lists below. ----
+    private fun withPlayerPlus(restored: AppSettings, current: AppSettings): AppSettings = restored.copy(
+        playerButtons = PlayerButtons.normalise(playerButtons) ?: current.playerButtons,
+        keepVolumeBoost = keepVolumeBoost ?: current.keepVolumeBoost,
+        evenLoudness = evenLoudness ?: current.evenLoudness,
+        afterVideoEnds = AfterVideoEnds.parse(afterVideoEnds) ?: current.afterVideoEnds,
+        equaliserOn = equaliserOn ?: current.equaliserOn,
+        equaliser = EqualiserChoice.normalise(equaliser) ?: current.equaliser,
+    )
+
+    private fun playerPlusOf(s: AppSettings) = copy(
+        playerButtons = PlayerButtons.normalise(s.playerButtons),
+        keepVolumeBoost = s.keepVolumeBoost,
+        evenLoudness = s.evenLoudness,
+        afterVideoEnds = s.afterVideoEnds.name,
+        equaliserOn = s.equaliserOn,
+        equaliser = EqualiserChoice.normalise(s.equaliser),
+    )
+    // ---- End of player plus. ----
+    // ---- Library plus (owner requests of 2026-11-29): restored and saved apart from the lists below. ----
+    private fun withLibraryPlus(restored: AppSettings, current: AppSettings): AppSettings {
+        val saved = SavedRows.decode(savedRows) ?: current.savedRows
+        // The phone's order may name rows the backup does not have, and the other way round: read against the rows kept.
+        val rows = HomeRows.normalise(homeRows, saved.orEmpty()) ?: HomeRows.normalise(current.homeRows, saved.orEmpty())
+        return restored.copy(savedRows = saved, homeRows = rows)
+    }
+
+    private fun libraryPlusOf(s: AppSettings) = copy(
+        homeRows = HomeRows.normalise(s.homeRows, s.savedRows.orEmpty()),
+        savedRows = s.savedRows?.takeIf { it.isNotEmpty() }?.let(SavedRows::encode),
+    )
+    // ---- End of library plus. ----
 
     // ---- Library layout (owner requests of 2026-11-22): restored and saved apart from the lists below. ----
     private fun withLibraryLayout(restored: AppSettings, current: AppSettings): AppSettings = restored.copy(
@@ -205,7 +281,7 @@ internal data class BackupSettings(
             s.sendFileHash, s.vaultLockSeconds, s.cinemaMode, s.tmdbEnabled, s.imdbEnabled, s.autoSubtitles.name,
             s.hideUnseenStills, s.theme.name, s.followSystem, s.customHue, s.customShade, s.customSurface,
             s.customAccent,
-        ).viewsOf(s).barOf(s).libraryLayoutOf(s)
+        ).viewsOf(s).barOf(s).libraryLayoutOf(s).updatesOf(s).playerPlusOf(s).libraryPlusOf(s)
     }
 }
 
@@ -241,7 +317,22 @@ internal data class BackupTitle(
     val favorite: Boolean = false,
     /** When the title joined the watchlist. Null when it is not there, and in a backup written before the watchlist. */
     val watchlistAt: Long? = null,
+    /**
+     * The owner's own rating, 1 to 10, or [BackupCodec.NOT_RATED]. Null only in a backup written before ratings
+     * (2026-11-29), which keeps what the phone holds.
+     */
+    val myRating: Int? = null,
 )
+
+/** The owner's rating through a restore. Pure, so an old backup and a new one are tested without a phone. */
+internal object BackupRatings {
+    /** A backup from before ratings keeps [onPhone]; a newer one says the rating, or that there is none. */
+    fun restored(saved: Int?, onPhone: Int?): Int? = when (saved) {
+        null -> onPhone
+        BackupCodec.NOT_RATED -> null
+        else -> MyRating.valid(saved)
+    }
+}
 
 @Serializable
 internal data class BackupAlias(val groupKey: String, val titleId: Long)
@@ -330,7 +421,63 @@ internal data class BackupDoc(
     val audioDelays: List<BackupDelay>,
     val intros: List<BackupIntro>,
     val excluded: List<BackupExcluded> = emptyList(),
+    // ---- Playlists (owner request of 2026-11-29). One field; keep this block whole. ----
+    /** The owner's playlists. Null in a backup written before them, which keeps the lists the phone holds. */
+    val playlists: List<BackupPlaylist>? = null,
+    // ---- End of playlists. ----
 )
+
+// ---- Playlists (owner request of 2026-11-29). Keep this block whole. ----
+
+/** A playlist with its videos in order. */
+@Serializable
+internal data class BackupPlaylist(
+    val name: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val items: List<BackupPlaylistItem>,
+)
+
+/** One video of a playlist, by the identity of its file, as BackupFile.fileId and BackupFilePrefs.fileId are. */
+@Serializable
+internal data class BackupPlaylistItem(val fileId: String, val name: String, val durationMs: Long, val addedAt: Long)
+
+/** A playlist on the phone, as far as a restore needs to know it. */
+internal data class PhonePlaylist(val id: Long, val name: String, val fileIds: List<String>)
+
+/**
+ * What a restore does to the playlists: [create] are new lists, and [append] are videos to put at the end of a list
+ * the phone already has, by its id.
+ */
+internal data class PlaylistRestore(val create: List<BackupPlaylist>, val append: Map<Long, List<BackupPlaylistItem>>)
+
+/** Playlists through a restore. Pure, so an old backup and a new one are tested without a phone. */
+internal object BackupPlaylists {
+    /**
+     * A restore never takes a list or a video away. A backup from before playlists changes nothing. A saved list
+     * whose name the phone already has gives that list the videos it lacks, at its end; any other saved list is made
+     * new. Two saved lists of one name count as one. A video that is in the private folder now ([vaulted]) stays out,
+     * and a saved list with no video left to give is still made, empty, because the owner named it.
+     */
+    fun plan(saved: List<BackupPlaylist>?, onPhone: List<PhonePlaylist>, vaulted: Set<String>): PlaylistRestore {
+        if (saved == null) return PlaylistRestore(emptyList(), emptyMap())
+        val create = ArrayList<BackupPlaylist>()
+        val append = LinkedHashMap<Long, List<BackupPlaylistItem>>()
+        for ((name, lists) in saved.groupBy { it.name }) {
+            val items = lists.flatMap { it.items }.filter { it.fileId !in vaulted }.distinctBy { it.fileId }
+            val held = onPhone.firstOrNull { it.name == name }
+            if (held == null) {
+                create += lists.first().copy(items = items)
+            } else {
+                val lacking = PlaylistRules.added(held.fileIds, items.map { it.fileId }).toSet()
+                val extra = items.filter { it.fileId in lacking }
+                if (extra.isNotEmpty()) append[held.id] = extra
+            }
+        }
+        return PlaylistRestore(create, append)
+    }
+}
+// ---- End of playlists. ----
 
 /** Takes everything that belongs to the private folder out of a backup, safety copies included. */
 internal object BackupPrivacy {
@@ -342,6 +489,8 @@ internal object BackupPrivacy {
         seriesPrefs = doc.seriesPrefs.filter { it.titleId !in titles },
         filePrefs = doc.filePrefs.filter { it.fileId !in files },
         intros = doc.intros.filter { it.titleId !in titles },
+        // A list never names a private video: its row leaves the list on the way in, and this holds whatever is left.
+        playlists = doc.playlists?.map { list -> list.copy(items = list.items.filter { it.fileId !in files }) },
     )
 }
 
@@ -350,6 +499,9 @@ internal object BackupCodec {
     const val VERSION = 2
     const val JSON_ENTRY = "backup.json"
     const val COVER_DIR = "covers/"
+
+    /** BackupTitle.myRating of a title the owner has not rated, so a restore clears a rating made since. */
+    const val NOT_RATED = 0
 
     private val json = Json {
         encodeDefaults = true
@@ -401,6 +553,7 @@ internal object BackupCodec {
             require(isEnum<MatchState>(title.matchState), "bad match state")
             require(title.groupKey.isNotEmpty() && title.localName.isNotEmpty(), "empty title")
             title.coverFile?.let { require(it in coverEntries, "missing cover file") }
+            title.myRating?.let { require(it == NOT_RATED || MyRating.valid(it) != null, "bad rating") }
         }
         doc.aliases.forEach { require(it.titleId in titleIds, "alias of an unknown title") }
         doc.roots.forEach { require(safeRelative(it.relPath), "bad folder path") }
@@ -421,6 +574,10 @@ internal object BackupCodec {
         for (intro in doc.intros) {
             require(intro.titleId in titleIds, "intro of an unknown title")
             require(isEnum<SegmentKind>(intro.kind) && intro.endMs >= intro.startMs, "bad intro")
+        }
+        for (list in doc.playlists.orEmpty()) {
+            require(PlaylistRules.name(list.name) == list.name, "bad playlist name")
+            list.items.forEach { require(it.fileId.isNotEmpty() && it.durationMs >= 0, "bad playlist video") }
         }
     }
 }

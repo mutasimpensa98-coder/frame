@@ -17,6 +17,8 @@ import com.frameglass.data.db.LookupJob
 import com.frameglass.data.db.LookupQueue
 import com.frameglass.data.db.LookupState
 import com.frameglass.data.db.MediaFile
+import com.frameglass.data.db.Playlist
+import com.frameglass.data.db.PlaylistItem
 import com.frameglass.data.db.RootFolder
 import com.frameglass.data.db.SeriesPrefs
 import com.frameglass.data.db.Title
@@ -68,7 +70,7 @@ internal class BackupManager(
                 tmdbIsMovie = title.tmdbIsMovie, anilistId = title.anilistId, malId = title.malId, imdbId = title.imdbId,
                 matchState = title.matchState.name, matchConfidence = title.matchConfidence, manualMatch = title.manualMatch,
                 coverFile = entry, removed = title.removed, createdAt = title.createdAt, favorite = title.favorite,
-                watchlistAt = title.watchlistAt,
+                watchlistAt = title.watchlistAt, myRating = title.myRating ?: BackupCodec.NOT_RATED,
             )
         }
         val files = scan.allFiles()
@@ -88,6 +90,7 @@ internal class BackupManager(
             audioDelays = watch.allDeviceDelays().map { BackupDelay(it.deviceKey, it.delayMs) },
             intros = db.meta().segmentsBySource(SegmentRules.MANUAL).map { BackupIntro(it.titleId, it.season, it.kind.name, it.startMs, it.endMs) },
             excluded = scan.excluded().map { BackupExcluded(it.volumeUuid, it.relPath, it.addedAt) },
+            playlists = playlists(),
         )
         // Private files have no rows here, but a title and preferences left behind would still name them.
         val vault = db.vault()
@@ -98,6 +101,43 @@ internal class BackupManager(
         )
         val kept = doc.titles.mapNotNullTo(HashSet()) { it.coverFile }
         return doc to covers.filterKeys { it in kept }
+    }
+
+    /** Every playlist with its videos in order. An empty list is written too, so a restore knows there were none. */
+    private suspend fun playlists(): List<BackupPlaylist> {
+        val lists = db.playlists()
+        val items = lists.allItems().groupBy { it.playlistId }
+        return lists.playlists().map { list ->
+            BackupPlaylist(
+                name = list.name,
+                createdAt = list.createdAt,
+                updatedAt = list.updatedAt,
+                items = items[list.id].orEmpty().map { BackupPlaylistItem(it.fileId, it.name, it.durationMs, it.addedAt) },
+            )
+        }
+    }
+
+    /** Inside the restore's transaction. The phone's lists stay, and the saved ones join them: see BackupPlaylists. */
+    private suspend fun restorePlaylists(saved: List<BackupPlaylist>?, vaulted: Set<String>, stamp: Long) {
+        val lists = db.playlists()
+        val held = lists.allItems().groupBy { it.playlistId }
+        val onPhone = lists.playlists().map { list -> PhonePlaylist(list.id, list.name, held[list.id].orEmpty().map { it.fileId }) }
+        val plan = BackupPlaylists.plan(saved, onPhone, vaulted)
+        suspend fun write(id: Long, first: Int, items: List<BackupPlaylistItem>) = lists.insertItems(
+            items.mapIndexed { index, item ->
+                PlaylistItem(
+                    playlistId = id, position = first + index, fileId = item.fileId, name = item.name,
+                    durationMs = item.durationMs, addedAt = item.addedAt,
+                )
+            },
+        )
+        for (list in plan.create) {
+            write(lists.insert(Playlist(name = list.name, createdAt = list.createdAt, updatedAt = list.updatedAt)), 0, list.items)
+        }
+        for ((id, items) in plan.append) {
+            write(id, (held[id].orEmpty().maxOfOrNull { it.position } ?: -1) + 1, items)
+            lists.touch(id, stamp)
+        }
     }
 
     private fun backupFile(f: MediaFile) = BackupFile(
@@ -159,7 +199,7 @@ internal class BackupManager(
                     tmdbId = item.tmdbId, tmdbIsMovie = item.tmdbIsMovie, anilistId = item.anilistId, malId = item.malId,
                     imdbId = item.imdbId, matchState = state, matchConfidence = item.matchConfidence,
                     manualMatch = item.manualMatch, removed = item.removed, favorite = item.favorite,
-                    watchlistAt = item.watchlistAt,
+                    watchlistAt = item.watchlistAt, myRating = BackupRatings.restored(item.myRating, existing.myRating),
                     coverPath = cover?.path ?: existing.coverPath, manualCover = cover != null || existing.manualCover,
                     dominantColor = colors?.dominant ?: existing.dominantColor,
                     coverLuma = colors?.luma ?: existing.coverLuma,
@@ -180,6 +220,7 @@ internal class BackupManager(
                 dominantColor = colors?.dominant, coverLuma = colors?.luma,
                 sortKey = Keys.normalize(item.localName), removed = item.removed, createdAt = item.createdAt,
                 favorite = item.favorite, watchlistAt = item.watchlistAt,
+                myRating = BackupRatings.restored(item.myRating, null),
             ),
         )
     }
@@ -260,6 +301,7 @@ internal class BackupManager(
                     ),
                 )
             }
+            restorePlaylists(doc.playlists, vaulted, stamp)
             for (item in doc.titles) {
                 val id = ids.getValue(item.id)
                 val title = titles.title(id) ?: continue

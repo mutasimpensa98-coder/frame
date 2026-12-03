@@ -4,5 +4,11 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- The private folder holds the only copy of its videos, so uninstalling must offer to keep app data. -->
-    <application android:hasFragileUserData="true" />
+    <application android:hasFragileUserData="true">
+        <!-- Updates (owner request of 2026-11-29): the package installer's answer to an update. Only the explicit
+             pending intent of UpdateManager reaches it. -->
+        <receiver
+            android:name=".update.UpdateInstallReceiver"
+            android:exported="false" />
+    </application>
 </manifest>

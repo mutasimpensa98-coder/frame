@@ -8,6 +8,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,7 +36,10 @@ import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -50,6 +54,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
@@ -58,10 +63,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.C
+import com.frameglass.data.api.EqualiserChoice
+import com.frameglass.data.api.PlayerButton
+import com.frameglass.data.api.PlayerButtons
+import com.frameglass.data.api.QueueRules
 import com.frameglass.data.api.SubtitleResult
+import com.frameglass.data.api.equaliserChoice
 import com.frameglass.data.api.frameServices
+import com.frameglass.engine.AudioEffects
 import com.frameglass.engine.HdrKind
 import com.frameglass.engine.SubtitleEncoding
 import com.frameglass.glass.ActivityLine
@@ -94,6 +106,8 @@ private const val MEGA = 1_000_000.0
 private const val STEREO = 2
 private const val SURROUND_5_1 = 6
 private const val SURROUND_7_1 = 8
+private const val HERTZ_PER_KILO = 1000
+private const val MILLIBELS_PER_DB = 100f
 
 private val RowShape = RoundedCornerShape(16.dp)
 private val RowFill = Color.White.copy(alpha = SheetLook.ROW_FILL_ALPHA)
@@ -136,6 +150,7 @@ internal fun SheetsLayer(session: PlayerSession, ui: PlayerUiState, actions: Pla
             PlayerSheet.SUBTITLE_ONLINE -> OnlineSheet(session, ui, actions)
             PlayerSheet.SECOND_SUBTITLE -> SecondSubtitleSheet(session, ui)
             PlayerSheet.AUDIO -> AudioSheet(session, ui)
+            PlayerSheet.EQUALISER -> EqualiserSheet(session)
             PlayerSheet.SPEED -> SpeedSheet(session, ui)
             PlayerSheet.EPISODES -> EpisodesSheet(session, ui)
             PlayerSheet.MORE -> MoreSheet(session, ui, actions)
@@ -143,6 +158,7 @@ internal fun SheetsLayer(session: PlayerSession, ui: PlayerUiState, actions: Pla
             PlayerSheet.SLEEP -> SleepSheet(session, ui)
             PlayerSheet.AB_LOOP -> AbLoopSheet(session, ui)
             PlayerSheet.INTRO -> IntroSheet(session, ui)
+            PlayerSheet.QUEUE -> QueueSheet(session, ui)
             null -> Unit
         }
     }
@@ -644,6 +660,108 @@ private fun AudioSheet(session: PlayerSession, ui: PlayerUiState) {
         selected = state.settings.nightAudio,
         onClick = { session.updateSettings { it.copy(nightAudio = !it.nightAudio) } },
     )
+    // Hidden on a phone with no equaliser, or one that refused to make it.
+    val listed = remember { AudioEffects.equaliserListed() }
+    if (listed && !state.equaliserFailed) {
+        GlassRow(
+            text = stringResource(R.string.player_equaliser),
+            supporting = stringResource(if (state.settings.equaliserOn) R.string.player_equaliser_on else R.string.player_equaliser_off),
+            icon = Icons.Rounded.GraphicEq,
+            onClick = { ui.openSheet(PlayerSheet.EQUALISER) },
+        )
+    }
+}
+
+/**
+ * «المعادل الصوتي» (owner request of 2026-11-29): one setting for every video. A preset of the phone, or the bands by
+ * hand, which are heard while the finger moves and saved when it lets go.
+ */
+@Composable
+private fun EqualiserSheet(session: PlayerSession) {
+    val state = session.state
+    val settings = state.settings
+    GlassRow(
+        text = stringResource(R.string.player_equaliser),
+        supporting = stringResource(R.string.player_equaliser_note),
+        selected = settings.equaliserOn,
+        onClick = { session.setEqualiserOn(!settings.equaliserOn) },
+    )
+    if (!settings.equaliserOn) return
+    val info = state.equaliser
+    if (info == null) {
+        if (state.equaliserFailed) Note(stringResource(R.string.player_equaliser_missing))
+        return
+    }
+    val choice = settings.equaliserChoice()
+    GlassRow(
+        text = stringResource(R.string.player_equaliser_flat),
+        selected = choice == null,
+        onClick = { session.saveEqualiser(null) },
+    )
+    info.presets.forEach { name ->
+        GlassRow(
+            text = bidiIsolate(name),
+            selected = choice?.isCustom == false && choice.preset == name,
+            onClick = { session.saveEqualiser(EqualiserChoice(preset = name)) },
+        )
+    }
+    if (choice?.isCustom == true) Note(stringResource(R.string.player_equaliser_custom))
+    var levels by remember(info.levels) { mutableStateOf(info.levels) }
+    info.centresHz.forEachIndexed { band, hz ->
+        val level = levels.getOrNull(band) ?: 0
+        BandSlider(
+            label = bandLabel(hz),
+            levelMb = level,
+            minMb = info.minMb,
+            maxMb = info.maxMb,
+            onChange = { value ->
+                levels = levels.toMutableList().also { it[band] = value }
+                session.previewEqualiser(levels)
+            },
+            onDone = { session.saveEqualiser(EqualiserChoice(bands = levels)) },
+        )
+    }
+}
+
+@Composable
+private fun bandLabel(hz: Int): String =
+    if (hz >= HERTZ_PER_KILO) {
+        stringResource(R.string.player_equaliser_khz, formatSpeed(hz / HERTZ_PER_KILO.toFloat()))
+    } else {
+        stringResource(R.string.player_equaliser_hz, hz)
+    }
+
+@Composable
+private fun BandSlider(label: String, levelMb: Int, minMb: Int, maxMb: Int, onChange: (Int) -> Unit, onDone: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(RowFill, RowShape)
+            .padding(horizontal = FrameSpacing.S16, vertical = FrameSpacing.S4),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(bidiIsolate(label), Modifier.weight(1f), style = FrameType.Body, color = FrameColors.OnMedia)
+            Text(
+                text = bidiIsolate(stringResource(R.string.player_equaliser_db, String.format(LocalLocale.current.platformLocale, "%+.1f", levelMb / MILLIBELS_PER_DB))),
+                style = FrameType.Label,
+                color = FrameColors.OnMedia,
+            )
+        }
+        // Low to high runs left to right in every language, as time does.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Slider(
+                value = levelMb.toFloat(),
+                onValueChange = { onChange(it.roundToInt()) },
+                onValueChangeFinished = onDone,
+                valueRange = minMb.toFloat()..maxMb.toFloat().coerceAtLeast(minMb + 1f),
+                colors = SliderDefaults.colors(
+                    thumbColor = FrameColors.OnMedia,
+                    activeTrackColor = FrameColors.OnMedia,
+                    inactiveTrackColor = FrameColors.OnMedia.copy(alpha = DIMMED),
+                ),
+            )
+        }
+    }
 }
 
 @Composable
@@ -711,6 +829,24 @@ private fun EpisodesSheet(session: PlayerSession, ui: PlayerUiState) {
 @Composable
 private fun MoreSheet(session: PlayerSession, ui: PlayerUiState, actions: PlayerActions) {
     val state = session.state
+    // Buttons the owner took off the row stay one tap away here (owner request of 2026-11-29), and so do the ones
+    // a narrow window had no room for in the row.
+    val stored = state.settings.playerButtons
+    val rows = ButtonRow.moreRows(PlayerButtons.order(stored), PlayerButtons.parse(stored), ui.overflowButtons) { it.alwaysInMore }
+    rows.filter { it.availableFor(state) }.forEach { button ->
+        GlassRow(
+            text = stringResource(button.label),
+            supporting = when (button) {
+                PlayerButton.FIT -> stringResource(state.aspectMode.label)
+                PlayerButton.REPEAT -> stringResource(state.repeat.label)
+                PlayerButton.SHUFFLE -> shuffleSummary(state)
+                PlayerButton.QUEUE -> queueSummary(state)
+                else -> null
+            },
+            icon = button.iconFor(state),
+            onClick = { runButton(button, session, ui, actions) },
+        )
+    }
     GlassRow(
         text = stringResource(R.string.player_info),
         icon = Icons.Rounded.Info,
@@ -766,6 +902,60 @@ private fun MoreSheet(session: PlayerSession, ui: PlayerUiState, actions: Player
         icon = Icons.Rounded.CheckCircle,
         onClick = { session.setWatched(!state.markedWatched) },
     )
+}
+
+@Composable
+private fun shuffleSummary(state: PlayerState): String =
+    stringResource(if (state.queue?.shuffled == true) R.string.player_shuffle_on else R.string.player_shuffle_off)
+
+/** "3 of 12": where the queue stands. */
+@Composable
+private fun queueSummary(state: PlayerState): String? = state.queue?.let { queue ->
+    bidiIsolate(stringResource(R.string.player_queue_place, queue.position + 1, queue.size))
+}
+
+/**
+ * "Up next" (owner request of 2026-11-29): shuffle and repeat on top, then the queue in the order it plays, the
+ * video that plays marked. A tap on a row jumps to it. A video whose file is gone stays in its place, dimmed, and
+ * cannot be picked. A long queue lists the stretch around the video that plays, and says how many more follow.
+ */
+@Composable
+private fun QueueSheet(session: PlayerSession, ui: PlayerUiState) {
+    val state = session.state
+    val queue = state.queue
+    if (queue != null) {
+        GlassRow(
+            text = stringResource(R.string.player_shuffle),
+            supporting = shuffleSummary(state),
+            icon = PlayerButton.SHUFFLE.iconFor(state),
+            onClick = { session.toggleShuffle() },
+        )
+    }
+    GlassRow(
+        text = stringResource(R.string.player_repeat),
+        supporting = stringResource(state.repeat.label),
+        icon = PlayerButton.REPEAT.iconFor(state),
+        onClick = { session.cycleRepeat() },
+    )
+    if (queue == null) return
+    val shown = QueueRules.window(queue.size, queue.position)
+    for (place in shown) {
+        val item = queue.at(place) ?: continue
+        GlassRow(
+            text = item.title,
+            supporting = if (item.available) item.detail else stringResource(R.string.player_queue_gone),
+            selected = place == queue.position,
+            modifier = if (item.available) Modifier else Modifier.alpha(DIMMED),
+            onClick = {
+                if (item.available) {
+                    session.jumpTo(place)
+                    ui.closeSheet()
+                }
+            },
+        )
+    }
+    val more = queue.size - 1 - shown.last
+    if (more > 0) Note(pluralStringResource(R.plurals.player_queue_more, more, more))
 }
 
 @Composable

@@ -245,6 +245,8 @@ fun PosterCard(
     coverModifier: Modifier = Modifier,
     density: CardDensity = CardDensity.Medium,
     meta: String? = null,
+    /** A short mark after the year, such as the owner's own rating. The corners keep the rating badge alone. */
+    mark: String? = null,
 ) {
     val dimmed = if (unavailable) Modifier.alpha(UnavailableAlpha) else Modifier
     val colors = FrameTheme.colors
@@ -298,11 +300,12 @@ fun PosterCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            val yearText = year?.let { String.format(LocalLocale.current.platformLocale, "%d", it) }
             val detail = when {
                 unavailable -> stringResource(R.string.glass_unavailable)
                 large && meta != null -> meta
-                year != null -> String.format(LocalLocale.current.platformLocale, "%d", year)
-                else -> null
+                yearText != null && mark != null -> "$yearText  •  $mark"
+                else -> yearText ?: mark
             }
             if (detail != null) {
                 Text(

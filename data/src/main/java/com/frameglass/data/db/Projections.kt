@@ -25,6 +25,7 @@ data class TitleRow(
     val nextSeason: Int? = null,
     val nextEpisode: Int? = null,
     val watchlistAt: Long? = null,
+    val myRating: Int? = null,
 )
 
 data class EpisodeLite(

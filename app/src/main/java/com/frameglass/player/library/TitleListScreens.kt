@@ -13,6 +13,7 @@ import com.frameglass.data.api.HomeRowKind
 import com.frameglass.data.api.TitleCard
 import com.frameglass.data.api.ViewPlace
 import com.frameglass.data.api.frameServices
+import com.frameglass.data.api.savedRow
 import com.frameglass.glass.FrameColors
 import com.frameglass.glass.FrameSizes
 import com.frameglass.glass.FrameSpacing
@@ -27,6 +28,7 @@ import com.frameglass.player.select.clearance
 import com.frameglass.player.select.selectItem
 import com.frameglass.player.ui.TitleGrid
 import com.frameglass.player.ui.navigationInset
+import com.frameglass.player.ui.rememberUiModel
 import com.frameglass.player.ui.statusInset
 import com.frameglass.player.views.ViewButton
 import com.frameglass.player.views.rememberViewSize
@@ -83,6 +85,7 @@ internal fun GenreScreen(name: String) {
 internal fun RowScreen(kind: HomeRowKind, label: String?) {
     val library = LocalContext.current.frameServices.library
     val titles by remember(kind, label) { library.rowTitles(kind, label) }.collectAsStateWithLifecycle(emptyList())
+    val settings by rememberUiModel().settings.collectAsStateWithLifecycle()
     val title = when (kind) {
         HomeRowKind.TOP_RATED -> stringResource(R.string.app_top_rated)
         HomeRowKind.GENRE -> label.orEmpty()
@@ -90,6 +93,7 @@ internal fun RowScreen(kind: HomeRowKind, label: String?) {
         HomeRowKind.VIDEOS -> stringResource(R.string.app_section_videos)
         HomeRowKind.RECENT -> stringResource(R.string.app_sort_recent)
         HomeRowKind.WATCHLIST -> stringResource(R.string.app_filter_watchlist)
+        HomeRowKind.SAVED -> label?.let { settings?.savedRow(it) }?.name.orEmpty()
     }
     TitleListScreen(
         title = title,

@@ -51,7 +51,13 @@ import com.frameglass.glass.ProgressLine
 import com.frameglass.glass.TopGlassBar
 import com.frameglass.glass.bidiIsolate
 import com.frameglass.glass.glassScrolled
+import androidx.compose.runtime.rememberCoroutineScope
+import com.frameglass.data.api.PlaylistSource
+import com.frameglass.data.api.playlists
+import kotlinx.coroutines.launch
 import com.frameglass.player.R
+import com.frameglass.player.playlists.QueueButtons
+import com.frameglass.player.playlists.QueueStarts
 import com.frameglass.player.nav.BarExtrasSlot
 import com.frameglass.player.nav.LocalNavigator
 import com.frameglass.player.search.SearchAction
@@ -200,6 +206,17 @@ internal fun FolderPage(
     val size = rememberViewSize(ViewPlace.FOLDERS)
     val top = statusInset() + FrameSizes.TopBarHeight
     val bottom = navigationInset() + selection.clearance(restBottom)
+    val navigator = LocalNavigator.current
+    val playlists = LocalContext.current.frameServices.playlists
+    val scope = rememberCoroutineScope()
+    // Owner request of 2026-11-29: the folder's videos as one queue, in name order or shuffled. A folder of the
+    // tree stands for everything under it, and a row of the flat list for the videos directly in it.
+    val playFolder: (Boolean) -> Unit = { shuffle ->
+        scope.launch {
+            val items = playlists.queue(listOf(PlaylistSource.Folder(path, direct)))
+            QueueStarts.of(items, shuffle)?.let(navigator::playQueue)
+        }
+    }
 
     SelectionScaffold(
         selection = selection,
@@ -234,6 +251,9 @@ internal fun FolderPage(
                         val entries = view?.entries.orEmpty()
                         if (view != null && entries.isEmpty()) {
                             fullLine("empty") { GridMessage(stringResource(R.string.app_folder_empty)) }
+                        }
+                        if (entries.any { !it.unavailable }) {
+                            fullLine("queue") { QueueButtons(onPlay = { playFolder(false) }, onShuffle = { playFolder(true) }) }
                         }
                         folderItems(entries, size, open)
                     }

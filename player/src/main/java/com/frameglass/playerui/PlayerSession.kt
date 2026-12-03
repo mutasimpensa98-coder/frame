@@ -7,6 +7,7 @@ import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -30,10 +31,16 @@ import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import com.frameglass.data.api.AppSettings
+import com.frameglass.data.api.EqualiserChoice
+import com.frameglass.data.api.equaliserChoice
+import com.frameglass.data.api.withEqualiser
 import com.frameglass.data.api.AutoSubtitleOutcome
 import com.frameglass.data.api.DeletedFiles
+import com.frameglass.data.api.PlayQueue
 import com.frameglass.data.api.PlayRef
 import com.frameglass.data.api.PlaybackItem
+import com.frameglass.data.api.QueueRules
+import com.frameglass.data.api.RepeatMode
 import com.frameglass.data.api.SegmentKind
 import com.frameglass.data.api.SidecarSubtitle
 import com.frameglass.data.api.SkipSegment
@@ -49,6 +56,7 @@ import com.frameglass.engine.CueTimeline
 import com.frameglass.engine.DecoderLadder
 import com.frameglass.engine.DecoderProbe
 import com.frameglass.engine.EngineConfig
+import com.frameglass.engine.EqualiserRequest
 import com.frameglass.engine.FramePlayer
 import com.frameglass.engine.FrameRateFix
 import com.frameglass.engine.HdrReport
@@ -80,6 +88,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import kotlin.random.Random
 
 /** Facts for the info panel (F-T5, F-P20). Read once a second while the panel is open. */
 internal data class StreamFacts(
@@ -188,6 +197,31 @@ internal class PlayerSession(context: Context) {
     private var bluetoothKey: String? = null
     private var loadedFontPath: String? = null
 
+    /** «بعد انتهاء الفيديو»: the owner answered the delete offer for this item, so it does not come again. */
+    private var deleteAnswered = false
+
+    /** Closes the delete offer when nobody answers it. */
+    private var offerWait: Job? = null
+
+    /** Where playback was when the delete offer on screen was raised, or null with no offer up. */
+    private var deleteOfferAtMs: Long? = null
+
+    /** The window is the pop-up, where no card can be answered. */
+    private var pictureInPicture = false
+    private var routeJob: Job? = null
+
+    /** The equaliser request last sent, so a change to another setting does not set the bands again. */
+    private var equaliserSent: EqualiserRequest? = null
+    private var equaliserSentOnce = false
+
+    /** The outputs the sound could go to when they were last read, by device id. Null until the first read. */
+    private var outputs: Set<Int>? = null
+
+    private val volumeWatch = VolumeWatch(app) { syncBoostWithVolume() }
+
+    /** The queue last moved backwards, so a video found gone on the way is skipped in that direction. */
+    private var queueBackwards = false
+
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             state.isPlaying = isPlaying
@@ -221,7 +255,10 @@ internal class PlayerSession(context: Context) {
             reason: Int,
         ) {
             // A seek from anywhere, the notification included, is no playback into the credits.
-            if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) lastTickMs = null
+            if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) {
+                lastTickMs = null
+                withdrawDeleteOffer(newPosition.positionMs)
+            }
             syncPosition()
         }
 
@@ -264,6 +301,7 @@ internal class PlayerSession(context: Context) {
         player.addListener(playerListener)
         player.addAnalyticsListener(analytics)
         audioManager.registerAudioDeviceCallback(deviceCallback, Handler(Looper.getMainLooper()))
+        volumeWatch.start()
         refreshAudioRoute()
         main.launch { services.settings.settings.collect { applySettings(it) } }
         main.launch { services.subtitles.available.collect { state.onlineAvailable = it } }
@@ -311,13 +349,46 @@ internal class PlayerSession(context: Context) {
 
     // ---- Opening -------------------------------------------------------------------------------
 
-    /** False when [ref] is what is open already, which then just plays on with no new load. */
-    fun open(ref: PlayRef): Boolean {
+    private fun playsNow(ref: PlayRef): Boolean {
         val alreadyOpen = state.item?.ref == ref && state.failure == null && player.currentMediaItem != null
-        if (alreadyOpen && player.playbackState != Player.STATE_ENDED) {
+        return alreadyOpen && player.playbackState != Player.STATE_ENDED
+    }
+
+    /**
+     * False when [ref] is what is open already, which then just plays on with no new load. A pick from outside the
+     * queue that plays ends that queue; a pick of a video the queue holds moves the queue to it.
+     */
+    fun open(ref: PlayRef): Boolean {
+        if (playsNow(ref)) {
             player.play()
             return false
         }
+        state.queue = state.queue?.let { queue ->
+            QueueRules.placeOf(queue, ref)?.let { QueueRules.movedTo(queue, it) }?.takeIf { it.current.ref == ref }
+        }
+        queueBackwards = false
+        load(ref)
+        return true
+    }
+
+    /**
+     * "Play" and "Shuffle" of a list (owner request of 2026-11-29): [queue] becomes the queue, and the video it
+     * stands on opens. False when that video is what plays already, which then plays on inside the new queue.
+     */
+    fun openQueue(queue: PlayQueue): Boolean {
+        val ref = queue.current.ref
+        state.queue = queue
+        queueBackwards = false
+        if (playsNow(ref)) {
+            onQueueChanged()
+            player.play()
+            return false
+        }
+        load(ref)
+        return true
+    }
+
+    private fun load(ref: PlayRef) {
         savePosition()
         openJob?.cancel()
         countdown?.cancel()
@@ -326,16 +397,17 @@ internal class PlayerSession(context: Context) {
         prepareForNewItem()
         openJob = main.launch {
             val item = runCatching { repository.open(ref) }.getOrNull()
-            if (item == null) {
-                player.stop()
-                switching = false
-                state.item = null
-                state.failure = PlayerFailure(FailureKind.MISSING)
-            } else {
-                start(item)
+            when {
+                item != null -> start(item)
+                skipGone(ref) -> Unit
+                else -> {
+                    player.stop()
+                    switching = false
+                    state.item = null
+                    state.failure = PlayerFailure(FailureKind.MISSING)
+                }
             }
         }
-        return true
     }
 
     /** F-P15: nothing named in the intent, so this picks up what was playing when the app was killed. */
@@ -363,6 +435,9 @@ internal class PlayerSession(context: Context) {
         nextCancelled = false
         creditsDismissed = false
         creditsMarked = false
+        deleteAnswered = false
+        deleteOfferAtMs = null
+        endOfferWait()
         lastTickMs = null
         second.clear()
         loopJob?.cancel()
@@ -378,7 +453,7 @@ internal class PlayerSession(context: Context) {
         if (item.isPrivate) setSecure(true)
         watchVault(item)
         prefs = item.prefs
-        state.item = item
+        state.item = withQueueNext(item)
         state.durationMs = item.durationMs
         state.positionMs = item.resumeMs
         state.manualCreditsFromEndMs = item.titleId?.let { localPrefs.getLong(creditsKey(it), 0L) }?.takeIf { it > 0L }
@@ -399,6 +474,7 @@ internal class PlayerSession(context: Context) {
         player.prepare()
         player.playWhenReady = true
         switching = false
+        startAudioEffects()
         previews.bind(playbackUri(item), hash(item.uri), item.durationMs, keepOnDisk = !item.isPrivate)
         refreshSegments(item)
     }
@@ -506,8 +582,9 @@ internal class PlayerSession(context: Context) {
         if (ticker?.isActive == true) return
         ticker = main.launch {
             while (isActive) {
-                syncPosition()
+                // Credits first: the delete offer they may open keeps the credits card from showing for one tick.
                 checkCredits()
+                syncPosition()
                 checkSleep()
                 if (SystemClock.elapsedRealtime() - lastSaveAt >= SAVE_EVERY_MS) savePosition()
                 delay(TICK_MS)
@@ -549,17 +626,18 @@ internal class PlayerSession(context: Context) {
             segments = segments,
             hasNext = item.next != null,
             sleepsAtEnd = sleepsAtEpisodeEnd(),
-            looping = state.abLoop.active,
+            looping = looping(),
             creditsDismissed = creditsDismissed,
         )
         val next = state.next
         if (offer == NextOffer.CREDITS_CARD) {
-            if (next == null) showNext(item, fromCredits = true)
+            // The delete offer holds the corner; the card comes after "Keep".
+            if (next == null && !state.deleteOffer) showNext(item, fromCredits = true)
         } else if (next?.fromCredits == true) {
             countdown?.cancel()
             state.next = null
         }
-        val hint = offer == NextOffer.LIGHT_BUTTON && state.next == null
+        val hint = offer == NextOffer.LIGHT_BUTTON && state.next == null && !state.deleteOffer
         if (state.nextHint != hint) state.nextHint = hint
     }
 
@@ -572,11 +650,97 @@ internal class PlayerSession(context: Context) {
         val position = player.currentPosition
         val previous = lastTickMs
         lastTickMs = position
-        if (creditsMarked || finishedMarked || !positionKnown || switching) return
+        if (finishedMarked || !positionKnown || switching) return
         val start = EpisodeEnd.credits(segmentsOf(item), state.durationMs)?.startMs ?: return
         if (!EpisodeEnd.reachedByPlayback(previous, position, start, player.playbackParameters.speed)) return
-        creditsMarked = true
-        writes.launch { runCatching { repository.markFinished(item) } }
+        // Finished is written once. The offer is asked each time playback runs into the credits, so one taken back
+        // by a seek can come again.
+        if (!creditsMarked) {
+            creditsMarked = true
+            writes.launch { runCatching { repository.markFinished(item) } }
+        }
+        val offer = AfterEndRules.atCredits(
+            choice = state.settings.afterVideoEnds,
+            sleepsAtEnd = sleepsAtEpisodeEnd(),
+            looping = looping(),
+            fullWindow = fullWindow(),
+            canDelete = AfterEndRules.canOfferDelete(item),
+            answered = deleteAnswered,
+            inQueue = state.queue != null,
+        )
+        if (offer) showDeleteOffer(raisedAtMs = start)
+    }
+
+    // ---- After a video ends (owner request of 2026-11-29) ---------------------------------------
+
+    private fun fullWindow(): Boolean = window != null && onScreen && !pictureInPicture
+
+    /** The activity reports the pop-up, where no card could be answered. */
+    fun setPictureInPicture(on: Boolean) {
+        pictureInPicture = on
+    }
+
+    /** [raisedAtMs] is where playback was when the offer came: the start of the credits, or the end of the video. */
+    private fun showDeleteOffer(raisedAtMs: Long) {
+        // An offer the credits brought is still up at the true end: it keeps its own wait, and then the end goes on.
+        if (state.deleteOffer) return
+        countdown?.cancel()
+        state.next = null
+        state.nextHint = false
+        deleteOfferAtMs = raisedAtMs
+        state.deleteOfferUntil = SystemClock.elapsedRealtime() + DeleteOffer.SHOWN_MS
+        state.deleteOffer = true
+        // Owner decision of 2026-12-03: the offer never halts playback. Unanswered, it goes as "Keep" does.
+        offerWait?.cancel()
+        offerWait = main.launch {
+            delay(DeleteOffer.SHOWN_MS)
+            offerWait = null
+            if (state.deleteOffer) keepFinished()
+        }
+    }
+
+    /**
+     * A seek went back before the point that raised the offer, so the offer goes, with no answer given. The
+     * next-episode card, the Next button and Skip intro are then free to show again.
+     */
+    private fun withdrawDeleteOffer(positionMs: Long) {
+        if (!state.deleteOffer || !DeleteOffer.withdrawnBySeek(deleteOfferAtMs, positionMs)) return
+        endOfferWait()
+        state.deleteOffer = false
+        deleteOfferAtMs = null
+    }
+
+    private fun endOfferWait() {
+        offerWait?.cancel()
+        offerWait = null
+    }
+
+    /**
+     * "Keep", and the offer's wait running out: the offer goes, and the end goes on as it always did, with the
+     * next-episode card where there is one, auto-play after it, or closing when nothing follows.
+     */
+    fun keepFinished() {
+        endOfferWait()
+        deleteAnswered = true
+        state.deleteOffer = false
+        deleteOfferAtMs = null
+        val item = state.item ?: return
+        if (player.playbackState == Player.STATE_ENDED) usualEnd(item) else syncPosition()
+    }
+
+    /**
+     * "Delete…": the offer goes and the file's row id and a name for it come back, for the app's own confirmation.
+     * Nothing is deleted here. Null when the item cannot be offered.
+     */
+    fun answerDelete(): Pair<Long, String>? {
+        endOfferWait()
+        deleteAnswered = true
+        state.deleteOffer = false
+        deleteOfferAtMs = null
+        countdown?.cancel()
+        val item = state.item?.takeIf(AfterEndRules::canOfferDelete) ?: return null
+        val id = item.fileRowId ?: return null
+        return id to listOfNotNull(item.title, item.subtitle?.takeIf { it.isNotBlank() }).joinToString(" ")
     }
 
     /** After the credits mark, a save inside the credits would only undo it; one well before them is a real place. */
@@ -589,6 +753,9 @@ internal class PlayerSession(context: Context) {
     private fun sleepsAtEpisodeEnd(): Boolean = state.sleep?.let { it.endsAtElapsed == null } == true
 
     private fun autoNext(): Boolean = state.settings.autoPlayNext && !sleepsAtEpisodeEnd()
+
+    /** The owner is not done with this video: the A-B loop runs, or repeat one is on. No next card comes then. */
+    private fun looping(): Boolean = state.abLoop.active || state.repeat == RepeatMode.ONE
 
     /** Writes through [writes] so the save outlives the activity and this session. */
     fun savePosition() {
@@ -613,6 +780,31 @@ internal class PlayerSession(context: Context) {
         stopTicker()
         markFinished(item)
         state.nextHint = false
+        val step = AfterEndRules.atEnd(
+            choice = state.settings.afterVideoEnds,
+            sleepsAtEnd = sleepsAtEpisodeEnd(),
+            hasNext = item.next != null,
+            fullWindow = fullWindow(),
+            canDelete = AfterEndRules.canOfferDelete(item),
+            answered = deleteAnswered,
+            repeatOne = state.repeat == RepeatMode.ONE,
+            inQueue = state.queue != null,
+        )
+        when (step) {
+            EndStep.OFFER_DELETE -> showDeleteOffer(raisedAtMs = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: state.durationMs)
+            EndStep.PLAY_NEXT -> playNext()
+            EndStep.USUAL -> usualEnd(item)
+            EndStep.REPEAT -> {
+                // The start of the video is no playback into its credits.
+                lastTickMs = null
+                player.seekTo(0)
+                player.play()
+            }
+        }
+    }
+
+    /** The end as it always was: the sleep timer, then the next-episode card, then closing. */
+    private fun usualEnd(item: PlaybackItem) {
         val sleepsHere = sleepsAtEpisodeEnd()
         when (EpisodeEnd.atEnd(sleepsHere, item.next != null, onScreen)) {
             EndAction.STAY_PAUSED -> {
@@ -647,7 +839,7 @@ internal class PlayerSession(context: Context) {
         countdown?.cancel()
         state.nextHint = false
         val auto = autoNext() && !nextCancelled
-        state.next = NextCard(item.nextLabel, if (auto) COUNTDOWN_SECONDS else null, fromCredits)
+        state.next = NextCard(item.nextLabel, if (auto) COUNTDOWN_SECONDS else null, fromCredits, fromQueue = state.queue != null)
         if (!auto) return
         countdown = main.launch {
             for (seconds in COUNTDOWN_SECONDS downTo 1) {
@@ -660,11 +852,124 @@ internal class PlayerSession(context: Context) {
 
     fun playNext() {
         val item = state.item ?: return
+        val queue = state.queue
+        if (queue != null) {
+            val place = QueueRules.after(queue, wrap = state.repeat == RepeatMode.ALL) ?: return
+            countdown?.cancel()
+            state.next = null
+            markFinished(item)
+            queueBackwards = false
+            moveQueue(place)
+            return
+        }
         val next = item.next ?: return
         countdown?.cancel()
         state.next = null
         markFinished(item)
         open(next)
+    }
+
+    // ---- Queue, shuffle and repeat (owner request of 2026-11-29) --------------------------------
+
+    private val random: Random = Random.Default
+
+    /**
+     * While a queue plays, what follows a video is the queue's next one, whatever the library would play after it.
+     * The next-video card, the light button and "After a video ends" all read it from the item, so they follow the
+     * queue with no rule of their own.
+     */
+    private fun withQueueNext(item: PlaybackItem): PlaybackItem {
+        val queue = state.queue ?: return item
+        val next = QueueRules.nextItem(queue, state.repeat)
+        return item.copy(next = next?.ref, nextLabel = next?.let { listOfNotNull(it.title, it.detail).joinToString(" • ") })
+    }
+
+    /** Shuffle or repeat changed what follows. A card up for the old next goes, and comes back for the new one. */
+    private fun onQueueChanged() {
+        val item = state.item?.let(::withQueueNext) ?: return
+        state.item = item
+        val atEnd = player.playbackState == Player.STATE_ENDED && state.next != null
+        countdown?.cancel()
+        state.next = null
+        state.nextHint = false
+        if (switching) return
+        if (atEnd) {
+            if (item.next != null && !looping()) showNext(item, fromCredits = false)
+        } else {
+            syncPosition()
+        }
+    }
+
+    private fun moveQueue(place: Int) {
+        val queue = state.queue ?: return
+        val moved = QueueRules.movedTo(queue, place)
+        // A place whose file is gone moves nothing.
+        if (moved.position != place) return
+        state.queue = moved
+        load(moved.current.ref)
+    }
+
+    /**
+     * The queue's video could not be opened: its file went after the queue was made. The queue marks it, so it shows
+     * dimmed and is skipped from now on, and moves on the way it was going. False when nothing else can play, and
+     * the missing video then says so on screen.
+     */
+    private fun skipGone(ref: PlayRef): Boolean {
+        val queue = state.queue?.takeIf { it.current.ref == ref } ?: return false
+        val marked = QueueRules.markedGone(queue, queue.position)
+        state.queue = marked
+        val wrap = state.repeat == RepeatMode.ALL
+        val forward = QueueRules.after(marked, wrap)
+        val place = if (queueBackwards) QueueRules.before(marked, wrap) ?: forward else forward
+        if (place == null) return false
+        moveQueue(place)
+        return true
+    }
+
+    /** The next video of the queue, from the button. Unlike the end of a video, it does not count this one as watched. */
+    fun skipNext(): Boolean {
+        val queue = state.queue ?: return false
+        val place = QueueRules.after(queue, wrap = state.repeat == RepeatMode.ALL) ?: return false
+        queueBackwards = false
+        moveQueue(place)
+        return true
+    }
+
+    /** The start of this video when it is well under way, as every player does, otherwise the video before it. */
+    fun skipPrevious(): Boolean {
+        val queue = state.queue ?: return false
+        val place = QueueRules.before(queue, wrap = state.repeat == RepeatMode.ALL)
+        if (QueueSteps.restarts(player.currentPosition, hasPrevious = place != null)) return seekTo(0)
+        queueBackwards = true
+        moveQueue(place ?: return false)
+        return true
+    }
+
+    /** A tap on a row of "Up next". */
+    fun jumpTo(place: Int) {
+        if (state.queue?.position == place) return
+        queueBackwards = false
+        moveQueue(place)
+    }
+
+    /** Off, all, one. With one video and no queue there is no "all". Returns the new mode. */
+    fun cycleRepeat(): RepeatMode {
+        val next = QueueRules.nextRepeat(state.repeat, hasQueue = state.queue != null)
+        state.repeat = next
+        onQueueChanged()
+        return next
+    }
+
+    /**
+     * Shuffle on: the video that plays stays, and the rest follow in an order fixed from now. Off: the list order
+     * again, from the video that plays. Returns whether shuffle is on now; false with no queue.
+     */
+    fun toggleShuffle(): Boolean {
+        val queue = state.queue ?: return false
+        val next = if (queue.shuffled) QueueRules.unshuffled(queue) else QueueRules.shuffled(queue, random)
+        state.queue = next
+        onQueueChanged()
+        return next.shuffled
     }
 
     /** Stops the countdown. At the true end there is nothing left to show, so the player closes. */
@@ -731,6 +1036,7 @@ internal class PlayerSession(context: Context) {
         player.seekTo(target)
         state.positionMs = target
         lastTickMs = null
+        withdrawDeleteOffer(target)
         state.item?.let { updateSegment(it, target) }
         return true
     }
@@ -1478,6 +1784,8 @@ internal class PlayerSession(context: Context) {
     private suspend fun applySettings(settings: AppSettings) {
         state.settings = settings
         engine.night.enabled = settings.nightAudio
+        engine.evenLoudness.enabled = settings.evenLoudness && Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+        applyEqualiser(settings)
         val path = settings.subtitleFontPath
         if (path != loadedFontPath) {
             loadedFontPath = path
@@ -1485,6 +1793,65 @@ internal class PlayerSession(context: Context) {
             engine.setCustomSubtitleFont(bytes)
         }
     }
+
+    // ---- Volume boost and equaliser (owner requests of 2026-11-29) --------------------------------
+
+    /** Each new video starts at 100 % unless the owner keeps the boost. The effects follow the session id. */
+    private fun startAudioEffects() {
+        setBoost(VolumeBoost.forNewVideo(state.boost, state.settings.keepVolumeBoost))
+        engine.effects.attach(player.audioSessionId)
+        publishEqualiser()
+    }
+
+    private fun systemVolumeAtMax(): Boolean =
+        audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) >= audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+
+    /**
+     * [boost] is 1 for none up to 2 for 200 %. The volume swipe sets it past the top of the system volume, and it
+     * stands only there: asked for at a lower volume, as a kept boost is when a new video starts, it is 100 %.
+     */
+    fun setBoost(boost: Float) {
+        val value = VolumeBoost.atVolume(boost, systemVolumeAtMax())
+        state.boost = value
+        engine.effects.setBoost(VolumeBoost.gainMb(value))
+    }
+
+    /**
+     * The system volume may have changed. A boost left standing below full volume is cleared at once, whoever
+     * lowered the volume. Called by [VolumeWatch], and by the volume swipe before it reads the boost.
+     */
+    fun syncBoostWithVolume() {
+        if (state.boost > 1f) setBoost(state.boost)
+    }
+
+    private fun applyEqualiser(settings: AppSettings) {
+        val request = if (settings.equaliserOn) {
+            settings.equaliserChoice().let { EqualiserRequest(it?.preset, it?.bands) }
+        } else {
+            null
+        }
+        sendEqualiser(request)
+    }
+
+    private fun sendEqualiser(request: EqualiserRequest?) {
+        if (equaliserSentOnce && request == equaliserSent) return
+        equaliserSentOnce = true
+        equaliserSent = request
+        engine.effects.setEqualiser(request)
+        publishEqualiser()
+    }
+
+    private fun publishEqualiser() {
+        state.equaliser = engine.effects.equaliser
+        state.equaliserFailed = engine.effects.equaliserFailed
+    }
+
+    /** Bands moved by hand are heard at once; [saveEqualiser] stores them when the finger lets go. */
+    fun previewEqualiser(levels: List<Int>) = sendEqualiser(EqualiserRequest(null, levels))
+
+    fun saveEqualiser(choice: EqualiserChoice?) = updateSettings { it.withEqualiser(choice) }
+
+    fun setEqualiserOn(on: Boolean) = updateSettings { it.copy(equaliserOn = on) }
 
     fun updateSettings(change: (AppSettings) -> AppSettings) {
         writes.launch { runCatching { services.settings.update(change) } }
@@ -1530,6 +1897,17 @@ internal class PlayerSession(context: Context) {
 
     /** F-P10: each Bluetooth device keeps its own delay. The phone speaker keeps none. */
     private fun refreshAudioRoute() {
+        // Headphones or a speaker came or went: the boost does not follow the sound to another output.
+        val now = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).mapTo(HashSet()) { it.id }
+        val boost = VolumeBoost.afterRouteChange(state.boost, outputs, now)
+        outputs = now
+        if (boost != state.boost) setBoost(boost)
+        // The phone's loudness controller may write its own values for the new output; the stronger ones go back on.
+        routeJob?.cancel()
+        routeJob = main.launch {
+            delay(ROUTE_SETTLE_MS)
+            engine.evenLoudness.reapply()
+        }
         val device = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type in BLUETOOTH_OUTPUTS }
         val key = device?.let { "${it.productName}|${it.type}" }
         if (key == bluetoothKey) return
@@ -1656,9 +2034,16 @@ internal class PlayerSession(context: Context) {
         previews.close()
         player.stop()
         player.clearMediaItems()
+        engine.effects.release()
+        state.equaliser = null
+        endOfferWait()
+        state.deleteOffer = false
         state.item = null
         state.isPlaying = false
         state.finished = false
+        // The queue and repeat belong to this run of the player: the next video opened starts as one video, played once.
+        state.queue = null
+        state.repeat = RepeatMode.OFF
         resumeOnShow = false
         // No call to the window: it keeps its flag until it closes, with the last frame still on the surface.
         secure = false
@@ -1668,6 +2053,7 @@ internal class PlayerSession(context: Context) {
         close()
         second.release()
         audioManager.unregisterAudioDeviceCallback(deviceCallback)
+        volumeWatch.stop()
         player.removeListener(playerListener)
         player.removeAnalyticsListener(analytics)
         main.cancel()
@@ -1724,6 +2110,9 @@ internal class PlayerSession(context: Context) {
             .build()
 
         const val TICK_MS = 250L
+
+        /** How long an output change may take before the phone's loudness values settle. */
+        const val ROUTE_SETTLE_MS = 500L
         const val SAVE_EVERY_MS = 5_000L
         const val COUNTDOWN_SECONDS = 10
 

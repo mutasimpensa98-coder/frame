@@ -9,8 +9,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CallToAction
 import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Palette
@@ -19,9 +19,15 @@ import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.frameglass.data.api.frameServices
+import com.frameglass.data.api.updates
 import com.frameglass.glass.FrameSizes
 import com.frameglass.glass.FrameSpacing
 import com.frameglass.glass.GlassSource
@@ -45,6 +51,7 @@ internal fun SettingsScreen(asPage: Boolean = false) {
     val navigator = LocalNavigator.current
     val list = rememberLazyListState()
     val language = rememberLanguageLabel()
+    val update by LocalContext.current.frameServices.updates.state.collectAsStateWithLifecycle()
 
     Box(Modifier.fillMaxSize()) {
         GlassSource(Modifier.fillMaxSize()) {
@@ -84,6 +91,14 @@ internal fun SettingsScreen(asPage: Boolean = false) {
                             title = stringResource(R.string.app_settings_bar),
                             description = stringResource(R.string.app_settings_bar_hint),
                             onClick = { navigator.push(Route.Settings(SettingsTopic.BAR)) },
+                        )
+                        SettingsDivider(LinkDividerInset)
+                        SettingsLink(
+                            icon = Icons.Rounded.ViewAgenda,
+                            hue = TileHue.Sky,
+                            title = stringResource(R.string.app_settings_home_rows),
+                            description = stringResource(R.string.app_settings_home_rows_hint),
+                            onClick = { navigator.push(Route.Settings(SettingsTopic.HOME_ROWS)) },
                         )
                     }
                 }
@@ -164,6 +179,8 @@ internal fun SettingsScreen(asPage: Boolean = false) {
                             hue = TileHue.Grey,
                             title = stringResource(R.string.app_settings_about),
                             description = stringResource(R.string.app_about_hint),
+                            // Owner request of 2026-11-29: a new version the owner did not skip is named here.
+                            value = if (update.badge) stringResource(R.string.app_updates_badge) else null,
                             onClick = { navigator.push(Route.About) },
                         )
                     }

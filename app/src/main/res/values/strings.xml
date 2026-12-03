@@ -172,7 +172,7 @@
     <string name="app_subtitle_font_pick">Choose a font file</string>
 
     <string name="app_online">Online features</string>
-    <string name="app_online_hint">Turn off to stop every network call. The library and playback keep working.</string>
+    <string name="app_online_hint">Turn off to stop every network call except the update check, which has its own switch in About. The library and playback keep working.</string>
     <string name="app_key_tmdb">TMDB key</string>
     <string name="app_key_tmdb_hint">Adds covers, plots, cast and ratings. Without it, Frame still works as a local player.</string>
     <string name="app_tmdb_server">TMDB address</string>
@@ -209,10 +209,52 @@
     <string name="app_restore_done">Restored</string>
     <string name="app_restore_failed">This file could not be restored</string>
 
-    <string name="app_about_hint">TMDB notice and licences</string>
+    <string name="app_about_hint">Updates, TMDB notice and licences</string>
     <string name="app_about_title">About</string>
     <string name="app_version">Version %1$s</string>
     <string name="app_about_developer">Developed by %1$s</string>
+    <!-- Updates (owner request of 2026-11-29). Keep this block whole. -->
+    <string name="app_updates_title">Updates</string>
+    <string name="app_updates_installed">Installed: %1$s</string>
+    <string name="app_updates_checked">Last checked %1$s</string>
+    <string name="app_updates_never">Not checked yet</string>
+    <string name="app_updates_latest">You have the latest version</string>
+    <string name="app_updates_available">Version %1$s is available</string>
+    <string name="app_updates_facts">Published %1$s · %2$s</string>
+    <string name="app_updates_offline">Could not reach GitHub. Check the connection and try again.</string>
+    <string name="app_updates_rate_limited">GitHub asked to wait. Try again in an hour.</string>
+    <string name="app_updates_failed">The check did not work. Try again later.</string>
+    <string name="app_updates_checking">Checking…</string>
+    <string name="app_updates_check_now">Check now</string>
+    <string name="app_updates_update">Update</string>
+    <string name="app_updates_later">Later</string>
+    <string name="app_updates_skip">Skip this version</string>
+    <string name="app_updates_skipped">You skipped this version. Update still installs it.</string>
+    <string name="app_updates_downloading">Downloading %1$s of %2$s</string>
+    <string name="app_updates_downloading_plain">Downloading %1$s</string>
+    <string name="app_updates_cancel">Cancel</string>
+    <string name="app_updates_verifying">Checking the file…</string>
+    <string name="app_updates_installing">Android asks you to confirm the update. Your library, progress and settings stay.</string>
+    <string name="app_updates_install">Install</string>
+    <string name="app_updates_permission">To update itself, Frame needs Android\'s permission to install apps. It is asked once and used only for Frame\'s own updates.</string>
+    <string name="app_updates_permission_open">Allow</string>
+    <string name="app_updates_auto">Check for updates automatically</string>
+    <string name="app_updates_auto_hint">Once a day when you open Frame. It only asks GitHub for the newest version and sends nothing about your library, so it works even while Online features is off. Nothing downloads until you tap Update.</string>
+    <string name="app_updates_whats_new">New in %1$s</string>
+    <string name="app_updates_all_versions">All versions on GitHub</string>
+    <string name="app_updates_badge">New version</string>
+    <string name="app_updates_notice_title">A new version of Frame</string>
+    <string name="app_updates_no_browser">No app can open this page</string>
+    <string name="app_updates_ok">OK</string>
+    <string name="app_update_error_download">The download did not finish. Nothing was changed.</string>
+    <string name="app_update_error_no_apk">This version has no APK to install.</string>
+    <string name="app_update_error_not_apk">The downloaded file is not an app. It was deleted and nothing was installed.</string>
+    <string name="app_update_error_other_app">The downloaded file is another app. It was deleted and nothing was installed.</string>
+    <string name="app_update_error_not_newer">The downloaded file is not newer than this version. It was deleted and nothing was installed.</string>
+    <string name="app_update_error_other_signer">The downloaded file is not signed with Frame\'s key. It was deleted and nothing was installed.</string>
+    <string name="app_update_error_incomplete">The downloaded file is incomplete. It was deleted and nothing was installed.</string>
+    <string name="app_update_error_install">Android did not install the update. The app stays as it was.</string>
+    <!-- End of updates. -->
     <string name="app_tmdb_notice" translatable="false">This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</string>
     <string name="app_tmdb_notice_translation"></string>
     <string name="app_tmdb_logo">TMDB logo</string>
@@ -676,4 +718,132 @@
         <item>T</item>
         <item>F</item>
     </string-array>
+
+    <!-- Player plus (owner requests of 2026-11-29) -->
+    <string name="app_settings_player_buttons">Player buttons</string>
+    <string name="app_player_buttons_hint">Choose the buttons under the video and their order</string>
+    <string name="app_player_buttons_section">Buttons</string>
+    <string name="app_player_buttons_note">Drag a button by its handle to change its place. Play, the seek bar, back, lock and ⋮ always stay. A button that is off is still in the player’s ⋮ menu.</string>
+    <string name="app_button_subtitles">Subtitles</string>
+    <string name="app_button_subtitles_hint">Tracks, look and online search</string>
+    <string name="app_button_audio">Audio</string>
+    <string name="app_button_audio_hint">Tracks, delay and equaliser</string>
+    <string name="app_button_speed">Speed</string>
+    <string name="app_button_speed_hint">Playback speed</string>
+    <string name="app_button_fit">Picture size</string>
+    <string name="app_button_fit_hint">Fit, fill, 16:9, 4:3 and crop</string>
+    <string name="app_button_episodes">Episodes</string>
+    <string name="app_button_episodes_hint">Shown for series only</string>
+    <string name="app_button_screenshot">Screenshot</string>
+    <string name="app_button_screenshot_hint">Saves the frame on screen. Never in the private folder.</string>
+    <string name="app_button_sleep">Sleep timer</string>
+    <string name="app_button_sleep_hint">Stops playback after a while</string>
+    <string name="app_button_abloop">A-B repeat</string>
+    <string name="app_button_abloop_hint">Repeats a part of the video</string>
+    <string name="app_button_rotate">Rotate screen</string>
+    <string name="app_button_rotate_hint">Switches between landscape and portrait</string>
+    <string name="app_after_end">After a video ends</string>
+    <string name="app_after_end_hint">Deleting always asks you first, and never covers the private folder.</string>
+    <string name="app_after_end_nothing">Nothing</string>
+    <string name="app_after_end_next">Play the next one</string>
+    <string name="app_after_end_delete">Offer to delete the file</string>
+    <string name="app_keep_boost">Keep the volume boost</string>
+    <string name="app_keep_boost_hint" formatted="false">In the player, swipe up past full volume to reach 200%. When this is off, every video starts at 100%.</string>
+    <string name="app_even_loudness">Even out loudness</string>
+    <string name="app_even_loudness_hint">Uses the phone’s loudness control on tracks that carry loudness data. Applies from the next video.</string>
+    <string name="app_equaliser">Equaliser</string>
+    <string name="app_equaliser_hint">For every video. Presets and bands are in the player’s audio menu.</string>
+    <!-- Library plus (owner requests of 2026-11-29). -->
+    <string name="app_my_rating">Your rating</string>
+    <string name="app_my_rating_none">Not rated yet</string>
+    <string name="app_my_rating_value">%1$s out of 10</string>
+    <string name="app_my_rating_mark">★ %1$s</string>
+    <string name="app_my_rating_chip">★ %1$s · Yours</string>
+    <string name="app_my_rating_clear">Clear your rating</string>
+    <string name="app_sort_my_rating">Your rating</string>
+    <string name="app_filters">Filters</string>
+    <string name="app_filters_count">Filters · %1$s</string>
+    <string name="app_filters_clear">Clear all filters</string>
+    <string name="app_filters_empty">No title matches these filters.</string>
+    <string name="app_filter_genre">Genre</string>
+    <string name="app_filter_decade">Decade</string>
+    <string name="app_filter_decade_value">%1$ss</string>
+    <string name="app_filter_length">Length</string>
+    <string name="app_filter_length_hint">Films: short under 30 min, long over 2 h. Series: by one episode, short under 30 min, long over 1 h.</string>
+    <string name="app_filter_length_short">Short</string>
+    <string name="app_filter_length_medium">Medium</string>
+    <string name="app_filter_length_long">Long</string>
+    <string name="app_filter_watch">Watching</string>
+    <string name="app_filter_unwatched">Not started</string>
+    <string name="app_filter_in_progress">In progress</string>
+    <string name="app_filter_rating">TMDB or IMDb rating</string>
+    <string name="app_filter_at_least">%1$s and up</string>
+    <string name="app_filter_rated_by_me">Rated by you</string>
+    <string name="app_filter_subtitles">Subtitles</string>
+    <string name="app_filter_subtitles_hint">A subtitle file beside the video or inside it. The app does not know its language.</string>
+    <string name="app_filter_has_subtitles">Has subtitles</string>
+    <string name="app_save_row">Save as a Home row</string>
+    <string name="app_save_row_hint">What Library shows now, with its filters and sort, becomes a row on Home.</string>
+    <string name="app_save_row_name">Row name</string>
+    <string name="app_save_row_action">Save row</string>
+    <string name="app_settings_home_rows">Home rows</string>
+    <string name="app_settings_home_rows_hint">Choose which rows Home shows, and their order</string>
+    <string name="app_home_rows_section">Rows under the big picture</string>
+    <string name="app_home_rows_note">Drag a row by its handle to change its place. The big picture always stays on top. A row with nothing to show stays hidden.</string>
+    <string name="app_home_rows_auto">Let Home choose</string>
+    <string name="app_home_rows_auto_hint">Home picks up to three rows by itself, as before. Your saved rows stay.</string>
+    <string name="app_home_rows_auto_on">Home picks its rows by itself until you change one here.</string>
+    <string name="app_home_row_continue_hint">Titles you started</string>
+    <string name="app_home_row_watchlist_hint">Titles on your watchlist that you have not started</string>
+    <string name="app_home_row_top_rated_hint">The best TMDB or IMDb ratings</string>
+    <string name="app_home_row_genre">Most common genre</string>
+    <string name="app_home_row_genre_hint">The genre most of your titles share</string>
+    <string name="app_home_row_collection">Film collection</string>
+    <string name="app_home_row_collection_hint">The collection with the most films you have</string>
+    <string name="app_home_row_recent_hint">The newest titles</string>
+    <string name="app_home_row_videos_hint">Your own and social videos</string>
+    <string name="app_home_row_saved_hint">Saved from Library</string>
+    <string name="app_home_row_delete">Delete this row</string>
+
+    <!-- Playlists, shuffle and repeat (owner request of 2026-11-29) -->
+    <string name="app_playlists">Playlists</string>
+    <string name="app_playlist_new">New playlist</string>
+    <string name="app_playlist_name">Playlist name</string>
+    <string name="app_playlist_create">Create</string>
+    <string name="app_playlist_create_add">Create and add</string>
+    <string name="app_playlist_save">Save</string>
+    <string name="app_playlist_add">Add to playlist</string>
+    <string name="app_playlist_add_series">Every episode on the phone, in order</string>
+    <string name="app_select_playlist">Playlist</string>
+    <plurals name="app_playlist_added">
+        <item quantity="one">%1$d video added to %2$s.</item>
+        <item quantity="other">%1$d videos added to %2$s.</item>
+    </plurals>
+    <plurals name="app_playlist_already">
+        <item quantity="one">%d more was already in the list.</item>
+        <item quantity="other">%d more were already in the list.</item>
+    </plurals>
+    <string name="app_playlist_all_already">Already in %1$s. Nothing was added.</string>
+    <string name="app_playlist_nothing">Nothing here can be added: none of it is on the phone now.</string>
+    <string name="app_playlist_failed">Could not add to the playlist.</string>
+    <string name="app_playlist_open">Open the playlist</string>
+    <string name="app_playlists_empty_title">No playlists yet</string>
+    <string name="app_playlists_empty_body">Tap + to make one, or long-press any video and choose “Add to playlist”.</string>
+    <string name="app_playlist_empty">This playlist is empty. Long-press a film, an episode or a video anywhere in the library and choose “Add to playlist”.</string>
+    <string name="app_playlist_shuffle">Shuffle</string>
+    <string name="app_playlist_play_all">Play all</string>
+    <string name="app_playlist_shuffle_all">Shuffle all</string>
+    <string name="app_playlist_rename">Rename</string>
+    <string name="app_playlist_delete">Delete playlist</string>
+    <string name="app_playlist_delete_title">Delete %1$s?</string>
+    <string name="app_playlist_delete_body">Only the list is deleted. Its videos stay on the phone.</string>
+    <string name="app_playlist_remove_item">Remove from this playlist</string>
+    <string name="app_playlist_gone">File not found</string>
+    <string name="app_playlist_nothing_to_play">None of these videos is on the phone now.</string>
+    <string name="app_button_repeat">Repeat</string>
+    <string name="app_button_repeat_hint">Off, the whole queue, or this video again</string>
+    <string name="app_button_shuffle">Shuffle</string>
+    <string name="app_button_shuffle_hint">Shown while a playlist or a queue plays</string>
+    <string name="app_button_queue">Up next</string>
+    <string name="app_button_queue_hint">The queue, to jump to any video. Shown while a queue plays.</string>
 </resources>

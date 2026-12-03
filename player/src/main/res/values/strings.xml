@@ -213,4 +213,47 @@
     <string name="player_credits_here">Credits start here</string>
     <string name="player_credits_here_note">For the whole series. The next episode card appears at this point.</string>
     <string name="player_credits_forget">Forget the credits mark</string>
+
+    <!-- Player plus (owner requests of 2026-11-29) -->
+    <string name="player_equaliser">Equaliser</string>
+    <string name="player_equaliser_on">On</string>
+    <string name="player_equaliser_off">Off</string>
+    <string name="player_equaliser_note">For every video</string>
+    <string name="player_equaliser_missing">This phone could not start its equaliser</string>
+    <string name="player_equaliser_flat">Flat</string>
+    <string name="player_equaliser_custom">Bands set by hand. Pick a preset to replace them.</string>
+    <string name="player_equaliser_hz">%1$d Hz</string>
+    <string name="player_equaliser_khz">%1$s kHz</string>
+    <string name="player_equaliser_db">%1$s dB</string>
+    <string name="player_delete_offer">Finished. Delete this file?</string>
+    <string name="player_delete_offer_keep">Keep</string>
+    <string name="player_delete_offer_delete">Delete…</string>
+
+    <!-- Playlists, shuffle and repeat (owner request of 2026-11-29) -->
+    <string name="player_queue">Up next</string>
+    <string name="player_queue_next">Next video</string>
+    <string name="player_queue_previous">Previous video</string>
+    <string name="player_queue_place">%1$d of %2$d</string>
+    <string name="player_queue_gone">File not found</string>
+    <plurals name="player_queue_more">
+        <item quantity="one">And %d more video</item>
+        <item quantity="other">And %d more videos</item>
+    </plurals>
+    <string name="player_up_next">Up next</string>
+    <plurals name="player_up_next_in">
+        <item quantity="one">Up next in %d second</item>
+        <item quantity="other">Up next in %d seconds</item>
+    </plurals>
+    <string name="player_repeat">Repeat</string>
+    <string name="player_repeat_off">Off</string>
+    <string name="player_repeat_all">The whole queue</string>
+    <string name="player_repeat_one">This video</string>
+    <string name="player_repeat_now_off">Repeat off</string>
+    <string name="player_repeat_now_all">Repeat all</string>
+    <string name="player_repeat_now_one">Repeat this video</string>
+    <string name="player_shuffle">Shuffle</string>
+    <string name="player_shuffle_on">On</string>
+    <string name="player_shuffle_off">Off</string>
+    <string name="player_shuffle_now_on">Shuffle on</string>
+    <string name="player_shuffle_now_off">Shuffle off</string>
 </resources>

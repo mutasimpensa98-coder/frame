@@ -34,6 +34,7 @@ import com.frameglass.data.api.MatchChoice
 import com.frameglass.data.api.PlayRef
 import com.frameglass.data.api.WatchTarget
 import com.frameglass.data.api.frameServices
+import com.frameglass.data.api.PlaylistSource
 import com.frameglass.data.api.versions
 import com.frameglass.glass.FrameColors
 import com.frameglass.glass.FrameShapes
@@ -49,6 +50,7 @@ import com.frameglass.glass.Skeleton
 import com.frameglass.glass.WhitePill
 import com.frameglass.glass.bidiIsolate
 import com.frameglass.player.R
+import com.frameglass.player.playlists.AddToPlaylistRow
 import com.frameglass.player.model.Identifier
 import com.frameglass.player.nav.LocalNavigator
 import com.frameglass.player.ui.FrameTextField
@@ -255,6 +257,10 @@ internal fun EpisodeSheet(state: GlassSheetState, row: EpisodeRow?, onSelect: ((
         if (row != null && key != null) {
             row.play?.let { PopUpRow(it, state::close) }
             SelectRow(onSelect, state::close)
+            // Owner request of 2026-11-29: this one episode, not the series.
+            if (row.available && !row.missing) {
+                AddToPlaylistRow(onPicked = state::close) { listOf(PlaylistSource.Playable(key)) }
+            }
             GlassRow(
                 text = stringResource(if (row.watched) R.string.app_mark_unwatched else R.string.app_mark_watched),
                 onClick = {

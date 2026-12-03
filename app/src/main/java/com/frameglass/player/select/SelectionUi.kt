@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.BookmarkRemove
 import androidx.compose.material.icons.rounded.Check
@@ -307,6 +308,8 @@ private fun face(action: SelectionAction): ActionFace = when (action) {
         ActionFace(Icons.Rounded.CheckCircle, R.string.app_select_watched, R.string.app_mark_watched)
     SelectionAction.MARK_UNWATCHED ->
         ActionFace(Icons.Rounded.RadioButtonUnchecked, R.string.app_select_unwatched, R.string.app_mark_unwatched)
+    SelectionAction.ADD_TO_PLAYLIST ->
+        ActionFace(Icons.AutoMirrored.Rounded.PlaylistAdd, R.string.app_select_playlist, R.string.app_playlist_add)
     SelectionAction.HIDE -> ActionFace(Icons.Rounded.VisibilityOff, R.string.app_menu_hide, R.string.app_menu_hide)
     SelectionAction.MOVE_TO_PRIVATE ->
         ActionFace(Icons.Rounded.Lock, R.string.app_select_private, R.string.app_menu_private)

@@ -12,17 +12,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.media3.common.text.Cue
 import com.frameglass.data.api.AppSettings
+import com.frameglass.data.api.PlayQueue
+import com.frameglass.data.api.PlayerButton
 import com.frameglass.data.api.PlaybackItem
+import com.frameglass.data.api.RepeatMode
 import com.frameglass.data.api.SkipSegment
 import com.frameglass.data.api.SubtitleSites
+import com.frameglass.engine.EqualiserInfo
 
 internal enum class FailureKind { MISSING, UNSUPPORTED, DAMAGED, INCOMPLETE, OTHER }
 
 /** A plain reason for the failure screen, never a raw exception. [codec] names what could not play. */
 internal data class PlayerFailure(val kind: FailureKind, val codec: String? = null)
 
-/** F-S2. [seconds] is null when auto-play is off or was cancelled, so nothing counts down. */
-internal data class NextCard(val label: String?, val seconds: Int?, val fromCredits: Boolean)
+/**
+ * F-S2. [seconds] is null when auto-play is off or was cancelled, so nothing counts down. [fromQueue] is a card for
+ * the next video of a queue, which is not always an episode and is worded "Up next".
+ */
+internal data class NextCard(val label: String?, val seconds: Int?, val fromCredits: Boolean, val fromQueue: Boolean = false)
 
 /** F-T6. [endsAtElapsed] is on the elapsed realtime clock, and null means end of episode. */
 internal data class SleepTimer(val endsAtElapsed: Long?)
@@ -109,6 +116,29 @@ internal class PlayerState {
     /** Set by the manual mark in the More sheet, so the row can offer the opposite. */
     var markedWatched by mutableStateOf(false)
 
+    // ---- Player plus (owner requests of 2026-11-29) ----
+    /** The volume boost: 1 is none, 2 is 200 %. Kept by the session, so it can carry over to the next video. */
+    var boost by mutableFloatStateOf(1f)
+
+    /** The card that asks whether to delete the file just finished («بعد انتهاء الفيديو»). */
+    var deleteOffer by mutableStateOf(false)
+
+    /** When the offer goes by itself, on the elapsed realtime clock, for the card's shrinking bar. */
+    var deleteOfferUntil by mutableLongStateOf(0L)
+
+    /** The equaliser as the device has it now, or null while it is off. */
+    var equaliser by mutableStateOf<EqualiserInfo?>(null)
+
+    /** The device refused to make an equaliser, so the audio sheet hides it. */
+    var equaliserFailed by mutableStateOf(false)
+
+    // ---- Playlists, shuffle and repeat (owner request of 2026-11-29) ----
+    /** The queue that plays, or null for one video by itself. It outlives every video of it, so it is not cleared per item. */
+    var queue by mutableStateOf<PlayQueue?>(null)
+
+    /** Repeat off, all or one. Repeat one loops a single video too. It goes back to off when the player closes. */
+    var repeat by mutableStateOf(RepeatMode.OFF)
+
     fun clearForNewItem() {
         failure = null
         finished = false
@@ -136,6 +166,7 @@ internal class PlayerState {
         videoDecoder = ""
         audioDecoder = ""
         markedWatched = false
+        deleteOffer = false
     }
 }
 
@@ -146,6 +177,7 @@ internal enum class PlayerSheet(@StringRes val title: Int, val parent: PlayerShe
     SUBTITLE_ONLINE(R.string.player_online_title, SUBTITLES),
     SECOND_SUBTITLE(R.string.player_second_subtitle, SUBTITLES),
     AUDIO(R.string.player_audio),
+    EQUALISER(R.string.player_equaliser, AUDIO),
     SPEED(R.string.player_speed_title),
     EPISODES(R.string.player_episodes),
     MORE(R.string.player_more),
@@ -153,6 +185,9 @@ internal enum class PlayerSheet(@StringRes val title: Int, val parent: PlayerShe
     SLEEP(R.string.player_sleep_timer, MORE),
     AB_LOOP(R.string.player_ab_loop, MORE),
     INTRO(R.string.player_set_intro, MORE),
+
+    /** "Up next": the queue, with shuffle and repeat on top. */
+    QUEUE(R.string.player_queue, MORE),
 }
 
 /** What a gesture is telling the viewer right now, as minimal as image 09. */
@@ -164,6 +199,12 @@ internal sealed interface Feedback {
     data class Zoom(val zoom: Float) : Feedback
     /** [longer] keeps a sentence up long enough to read. */
     data class Message(val text: String, val longer: Boolean = false) : Feedback
+
+    /** The repeat button was tapped: the mode it is on now. */
+    data class Repeat(val mode: RepeatMode) : Feedback
+
+    /** The shuffle button was tapped. */
+    data class Shuffle(val on: Boolean) : Feedback
 }
 
 /** Seeking in progress. Nothing reaches the player until the finger lifts. */
@@ -197,6 +238,12 @@ internal class PlayerUiState {
 
     /** Control clusters in window pixels, filled only while [VideoBlurHook.ENABLED] is on. */
     val blurRects = mutableStateMapOf<String, Rect>()
+
+    /**
+     * The owner's buttons the lower row had no room for at its last layout. More lists them, so a narrow window
+     * hides nothing. Kept here because the row is not drawn while More is open.
+     */
+    var overflowButtons by mutableStateOf(emptyList<PlayerButton>())
 
     var introStartMs by mutableStateOf<Long?>(null)
     var introEndMs by mutableStateOf<Long?>(null)
@@ -255,4 +302,7 @@ internal interface PlayerActions {
     fun pickFont()
     fun screenshot(withSubtitles: Boolean)
     fun openElsewhere()
+
+    /** «بعد انتهاء الفيديو»: the owner asked to delete the finished file. The app's own confirmation takes over. */
+    fun deleteFinished()
 }

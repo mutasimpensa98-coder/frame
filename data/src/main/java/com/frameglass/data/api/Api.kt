@@ -13,7 +13,8 @@ import kotlinx.coroutines.flow.flowOf
 
 enum class TitleKind { MOVIE, SERIES, ANIME }
 enum class LibraryFilter { ALL, MOVIES, SERIES, ANIME, VIDEOS, FAVORITES, WATCHLIST, FOLDERS }
-enum class LibrarySort { RECENT, NAME, RATING }
+/** MY_RATING (owner request of 2026-11-29) puts the titles the owner rated first, best first. */
+enum class LibrarySort { RECENT, NAME, RATING, MY_RATING }
 enum class RatingSource { TMDB, IMDB }
 enum class MatchState { UNMATCHED, QUEUED, AUTO, NEEDS_CHOICE, MANUAL, NONE_FOUND }
 enum class SegmentKind { OP, ED, RECAP }
@@ -41,6 +42,8 @@ data class TitleCard(
     val watched: Boolean,
     /** The first genre, for the line of facts of a list row and of a large card. Null for a clip or an unmatched title. */
     val genre: String? = null,
+    /** The owner's own rating, 1 to 10, or null when not rated (owner request of 2026-11-29). */
+    val myRating: Int? = null,
 )
 
 data class HeroItem(
@@ -110,13 +113,14 @@ data class PickOption(val titleId: Long, val isMovie: Boolean, val genres: List<
 
 /**
  * WATCHLIST is the owner's own row, not an automatic one: it comes first in HomeFeed.rows when the watchlist holds
- * an unstarted title, and it is not counted in HomeFeed.MAX_AUTOMATIC_ROWS.
+ * an unstarted title, and it is not counted in HomeFeed.MAX_AUTOMATIC_ROWS. SAVED is a row the owner saved from
+ * Library's filters (owner request of 2026-11-29); its HomeRow.label is the SavedRow.id, not a name to show.
  */
 enum class HomeRowKind {
-    TOP_RATED, GENRE, COLLECTION, VIDEOS, RECENT, WATCHLIST;
+    TOP_RATED, GENRE, COLLECTION, VIDEOS, RECENT, WATCHLIST, SAVED;
 
     /** Counted among the F-U5 automatic rows. */
-    val automatic: Boolean get() = this != VIDEOS && this != WATCHLIST
+    val automatic: Boolean get() = this != VIDEOS && this != WATCHLIST && this != SAVED
 }
 
 data class HomeRow(val kind: HomeRowKind, val label: String?, val titles: List<TitleCard>, val moreCount: Int)
@@ -204,6 +208,8 @@ data class TitleDetail(
     val upcoming: UpcomingEpisode? = null,
     /** A YouTube video key for the trailer button, from TMDB. The app opens it outside, with ACTION_VIEW. */
     val trailerKey: String? = null,
+    /** The owner's own rating, 1 to 10, or null when not rated. Set with LibraryRepository.setMyRating. */
+    val myRating: Int? = null,
 )
 
 data class EpisodeRow(
@@ -459,6 +465,35 @@ data class AppSettings(
     /** The order of the filter chips of Library. Null until a chip is moved, which shows ChipOrder.DEFAULT. */
     val libraryChips: List<LibraryFilter>? = null,
     // ---- End of library layout. ----
+    // ---- Updates (owner request of 2026-11-29). One field; keep this block whole; see ApiUpdates.kt. ----
+    /**
+     * Look for a new version on GitHub once a day when the app opens. On by default. It has its own switch and not
+     * Online features, because it sends nothing about the library. "Check now" works with it off.
+     */
+    val updateAutoCheck: Boolean = true,
+    // ---- End of updates. ----
+    // ---- Player plus (owner requests of 2026-11-29). Keep this block whole; see ApiPlayerPlus.kt. ----
+    /** The player's optional buttons as PlayerButtons writes them. Null until the owner changes them: the default row. */
+    val playerButtons: String? = null,
+    /** A volume boost above 100 % carries over to the next video. Off: every video starts at 100 %. */
+    val keepVolumeBoost: Boolean = false,
+    /** Android 15 and later: stronger loudness control for audio tracks that carry loudness data. */
+    val evenLoudness: Boolean = false,
+    val afterVideoEnds: AfterVideoEnds = AfterVideoEnds.NOTHING,
+    /** The equaliser applies to every video while this is on. Turning it off keeps [equaliser]. */
+    val equaliserOn: Boolean = false,
+    /** The equaliser's setting as EqualiserChoice writes it. Null until the owner picks: the device's flat bands. */
+    val equaliser: String? = null,
+    // ---- End of player plus. ----
+    // ---- Library plus (owner requests of 2026-11-29). Keep this block whole; see ApiLibraryPlus.kt. ----
+    /**
+     * Home's rows in the owner's order, with a minus before the ones that are off, as HomeRows writes them. Null
+     * until the owner changes them, which is the automatic Home of F-U5. Read through homeLayout().
+     */
+    val homeRows: String? = null,
+    /** Rows saved from Library's filters, in the order they were saved. Null when there is none. */
+    val savedRows: List<SavedRow>? = null,
+    // ---- End of library plus. ----
 )
 
 interface SettingsRepository {

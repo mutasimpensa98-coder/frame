@@ -54,6 +54,9 @@ private class SelectionRunner(
                 titles(items) { library.setFavorite(it, wanted) }
             }
             SelectionAction.HIDE -> titles(items) { library.removeFromLibrary(it) }
+            // Only opens the sheet that asks which list. The picks stay until the videos are in one.
+            SelectionAction.ADD_TO_PLAYLIST ->
+                model.playlists.ask(SelectionRules.playlistSources(items), onAdded = selection::clear)
             SelectionAction.MARK_WATCHED, SelectionAction.MARK_UNWATCHED -> {
                 val watched = action == SelectionAction.MARK_WATCHED
                 val targets = SelectionRules.watchTargets(items)

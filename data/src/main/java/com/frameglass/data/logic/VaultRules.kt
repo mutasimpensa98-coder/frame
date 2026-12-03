@@ -140,12 +140,12 @@ internal object VaultDeleteRules {
      * True only for a title that was never anything but private, and is now empty. "No file row" is not enough:
      * removing or excluding a library folder deletes its file rows on purpose and keeps the title, its match and
      * its progress, so the folder can come back to all of it. So anything the owner did with the title outside the
-     * private folder keeps it: progress on another episode, a favourite or watchlist mark, a match or a cover
-     * chosen by hand.
+     * private folder keeps it: progress on another episode, a favourite or watchlist mark, the owner's rating, a
+     * match or a cover chosen by hand.
      */
     fun forgettable(traces: TitleTraces): Boolean =
         traces.privateLeft == 0 && traces.libraryFiles == 0 && traces.otherProgress == 0 &&
-            !traces.favorite && !traces.onWatchlist && !traces.manualMatch && !traces.manualCover
+            !traces.favorite && !traces.onWatchlist && !traces.manualMatch && !traces.manualCover && !traces.rated
 
     /**
      * The titles among [titleIds] that are forgotten whole after their private videos were deleted. One the app
@@ -175,6 +175,8 @@ internal data class TitleTraces(
     val onWatchlist: Boolean,
     val manualMatch: Boolean,
     val manualCover: Boolean,
+    /** The owner rated it (2026-11-29), which is use of the title like a watchlist mark. */
+    val rated: Boolean = false,
 )
 
 /** One deleted private video whose leftovers are still to be cleaned: its file id, and its title when it had one. */

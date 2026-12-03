@@ -22,6 +22,12 @@ object Net {
     }
 
     /**
+     * The update check (owner request of 2026-11-29), on the same one HTTP client. Its calls go only to GitHub's hosts
+     * for Frame's repository, and the Online features switch does not close them: the check has its own switch.
+     */
+    fun updates(config: NetConfig): UpdateClient = GithubUpdateClient(SharedHttp.bind(config))
+
+    /**
      * For Coil: `OkHttpNetworkFetcherFactory(callFactory = { Net.callFactory() })`. Left alone, Coil
      * builds its own client, outside the allow-list and the Online features switch. Calls are
      * refused until [client] has run.

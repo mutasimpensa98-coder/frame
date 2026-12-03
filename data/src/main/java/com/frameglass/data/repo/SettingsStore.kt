@@ -15,11 +15,16 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.frameglass.data.api.AccentColor
 import com.frameglass.data.api.ApiKeyKind
 import com.frameglass.data.api.AppSettings
+import com.frameglass.data.api.AfterVideoEnds
 import com.frameglass.data.api.AutoSubtitleMode
 import com.frameglass.data.api.BarSections
+import com.frameglass.data.api.EqualiserChoice
+import com.frameglass.data.api.PlayerButtons
 import com.frameglass.data.api.ChipOrder
 import com.frameglass.data.api.CustomThemeDefaults
 import com.frameglass.data.api.FoldersMode
+import com.frameglass.data.api.HomeRows
+import com.frameglass.data.api.SavedRows
 import com.frameglass.data.api.SettingsRepository
 import com.frameglass.data.api.ViewPlace
 import com.frameglass.data.api.ViewSize
@@ -105,6 +110,41 @@ private object Prefs {
     val foldersMode = stringPreferencesKey(LayoutKeys.FOLDERS_MODE)
     val libraryChips = stringPreferencesKey(LayoutKeys.LIBRARY_CHIPS)
     // ---- End of library layout. ----
+
+    // ---- Updates (owner request of 2026-11-29). One key; keep this block whole. ----
+    /** Absent until the owner moves the switch: the automatic check is on. */
+    val updateAutoCheck = booleanPreferencesKey("updateAutoCheck")
+    // ---- End of updates. ----
+    // ---- Player plus (owner requests of 2026-11-29). Keep this block whole. ----
+    /** The two strings are absent until the owner changes the buttons or the equaliser. */
+    val playerButtons = stringPreferencesKey(PlayerPlusKeys.PLAYER_BUTTONS)
+    val keepVolumeBoost = booleanPreferencesKey(PlayerPlusKeys.KEEP_VOLUME_BOOST)
+    val evenLoudness = booleanPreferencesKey(PlayerPlusKeys.EVEN_LOUDNESS)
+    val afterVideoEnds = stringPreferencesKey(PlayerPlusKeys.AFTER_VIDEO_ENDS)
+    val equaliserOn = booleanPreferencesKey(PlayerPlusKeys.EQUALISER_ON)
+    val equaliser = stringPreferencesKey(PlayerPlusKeys.EQUALISER)
+    // ---- End of player plus. ----
+    // ---- Library plus (owner requests of 2026-11-29). Keep this block whole. ----
+    /** Both are absent until the owner changes Home's rows or saves a row from Library. */
+    val homeRows = stringPreferencesKey(LibraryPlusKeys.HOME_ROWS)
+    val savedRows = stringPreferencesKey(LibraryPlusKeys.SAVED_ROWS)
+    // ---- End of library plus. ----
+}
+
+/** The preference names of the player plus settings. A name never changes once a build has shipped with it. */
+internal object PlayerPlusKeys {
+    const val PLAYER_BUTTONS = "playerButtons"
+    const val KEEP_VOLUME_BOOST = "keepVolumeBoost"
+    const val EVEN_LOUDNESS = "evenLoudness"
+    const val AFTER_VIDEO_ENDS = "afterVideoEnds"
+    const val EQUALISER_ON = "equaliserOn"
+    const val EQUALISER = "equaliser"
+}
+
+/** The preference names of Library plus. A name never changes once a build has shipped with it. */
+internal object LibraryPlusKeys {
+    const val HOME_ROWS = "homeRows"
+    const val SAVED_ROWS = "savedRows"
 }
 
 /** The preference names of the library layout. A name never changes once a build has shipped with it. */
@@ -125,7 +165,61 @@ internal object ViewKeys {
 
 /** How AppSettings is laid out in the preferences file. Pure, so a round trip is tested without a phone. */
 internal object SettingsPrefs {
-    fun read(p: Preferences): AppSettings = readLibraryLayout(p, readBar(p, readViews(p, readBase(p))))
+    fun read(p: Preferences): AppSettings {
+        val layout = readLibraryLayout(p, readBar(p, readViews(p, readBase(p))))
+        return readLibraryPlus(p, readPlayerPlus(p, readUpdates(p, layout)))
+    }
+
+    // ---- Updates (owner request of 2026-11-29): read and written apart from the lists below. ----
+    private fun readUpdates(p: Preferences, s: AppSettings): AppSettings =
+        s.copy(updateAutoCheck = p[Prefs.updateAutoCheck] ?: AppSettings().updateAutoCheck)
+
+    /** Written only once it differs from the default, so a file the owner never changed keeps no key for it. */
+    private fun writeUpdates(p: MutablePreferences, s: AppSettings) {
+        if (s.updateAutoCheck == AppSettings().updateAutoCheck) {
+            p.remove(Prefs.updateAutoCheck)
+        } else {
+            p[Prefs.updateAutoCheck] = s.updateAutoCheck
+        }
+    }
+    // ---- End of updates. ----
+    // ---- Player plus (owner requests of 2026-11-29): read and written apart from the lists below. ----
+    private fun readPlayerPlus(p: Preferences, s: AppSettings): AppSettings = s.copy(
+        playerButtons = PlayerButtons.normalise(p[Prefs.playerButtons]),
+        keepVolumeBoost = p[Prefs.keepVolumeBoost] ?: s.keepVolumeBoost,
+        evenLoudness = p[Prefs.evenLoudness] ?: s.evenLoudness,
+        afterVideoEnds = AfterVideoEnds.parse(p[Prefs.afterVideoEnds]) ?: s.afterVideoEnds,
+        equaliserOn = p[Prefs.equaliserOn] ?: s.equaliserOn,
+        equaliser = EqualiserChoice.normalise(p[Prefs.equaliser]),
+    )
+
+    private fun writePlayerPlus(p: MutablePreferences, s: AppSettings) {
+        val buttons = PlayerButtons.normalise(s.playerButtons)
+        if (buttons == null) p.remove(Prefs.playerButtons) else p[Prefs.playerButtons] = buttons
+        // Written only once they differ from the default, so a default that changes later reaches this phone.
+        val default = AppSettings()
+        if (s.keepVolumeBoost == default.keepVolumeBoost) p.remove(Prefs.keepVolumeBoost) else p[Prefs.keepVolumeBoost] = s.keepVolumeBoost
+        if (s.evenLoudness == default.evenLoudness) p.remove(Prefs.evenLoudness) else p[Prefs.evenLoudness] = s.evenLoudness
+        if (s.afterVideoEnds == default.afterVideoEnds) p.remove(Prefs.afterVideoEnds) else p[Prefs.afterVideoEnds] = s.afterVideoEnds.name
+        if (s.equaliserOn == default.equaliserOn) p.remove(Prefs.equaliserOn) else p[Prefs.equaliserOn] = s.equaliserOn
+        val equaliser = EqualiserChoice.normalise(s.equaliser)
+        if (equaliser == null) p.remove(Prefs.equaliser) else p[Prefs.equaliser] = equaliser
+    }
+    // ---- End of player plus. ----
+    // ---- Library plus (owner requests of 2026-11-29): read and written apart from the lists below. ----
+    private fun readLibraryPlus(p: Preferences, s: AppSettings): AppSettings {
+        val saved = SavedRows.decode(p[Prefs.savedRows])
+        // The order names saved rows by id, so it is read against the rows that are there.
+        return s.copy(savedRows = saved, homeRows = HomeRows.normalise(p[Prefs.homeRows], saved.orEmpty()))
+    }
+
+    private fun writeLibraryPlus(p: MutablePreferences, s: AppSettings) {
+        val saved = s.savedRows?.takeIf { it.isNotEmpty() }
+        if (saved == null) p.remove(Prefs.savedRows) else p[Prefs.savedRows] = SavedRows.encode(saved)
+        val rows = HomeRows.normalise(s.homeRows, saved.orEmpty())
+        if (rows == null) p.remove(Prefs.homeRows) else p[Prefs.homeRows] = rows
+    }
+    // ---- End of library plus. ----
 
     // ---- View sizes (owner request of 2026-11-21): read and written apart from the lists below. ----
     private fun readViews(p: Preferences, s: AppSettings): AppSettings =
@@ -249,6 +343,9 @@ internal object SettingsPrefs {
         writeViews(p, s)
         writeBar(p, s)
         writeLibraryLayout(p, s)
+        writeUpdates(p, s)
+        writePlayerPlus(p, s)
+        writeLibraryPlus(p, s)
     }
 }
 

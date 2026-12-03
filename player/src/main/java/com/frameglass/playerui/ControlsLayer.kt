@@ -1,7 +1,10 @@
 package com.frameglass.playerui
 
+import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -16,8 +19,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemGestures
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -38,6 +42,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.BrightnessMedium
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -45,13 +50,22 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Forward10
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Loop
+import androidx.compose.material.icons.rounded.RepeatOn
+import androidx.compose.material.icons.rounded.RepeatOneOn
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.ShuffleOn
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.Speed
@@ -95,7 +109,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
+import com.frameglass.data.api.PlayerButton
+import com.frameglass.data.api.RepeatMode
 import com.frameglass.data.api.SegmentKind
+import com.frameglass.data.api.playerButtonRow
 import com.frameglass.glass.FrameColors
 import com.frameglass.glass.FrameShapes
 import com.frameglass.glass.FrameSpacing
@@ -146,12 +163,20 @@ private val RailThin = 3.dp
 private val RailThick = 6.dp
 private val SeekTouchHeight = 28.dp
 private val RowIconSize = 44.dp
+
+/** What the lower row keeps clear at each of its ends. */
+private val RowPadding = FrameSpacing.S4
 private val IconSize = 24.dp
 private val SkipButtonSize = 56.dp
 private val PlayButtonSize = 72.dp
 private val SkipIconSize = 32.dp
 private val PlayIconSize = 40.dp
 private val TransportGap = FrameSpacing.S48
+
+/** The previous and next buttons of a queue, smaller than the seek buttons they stand outside of. */
+private val QueueButtonSize = 48.dp
+private val QueueIconSize = 28.dp
+private val MinTransportGap = FrameSpacing.S8
 private val PreviewWidth = 200.dp
 private val PreviewHeight = 112.dp
 private val PreviewShape = RoundedCornerShape(12.dp)
@@ -159,6 +184,9 @@ private val LevelBarHeight = 120.dp
 private val LevelBarWidth = 4.dp
 private val FeedbackInset = 72.dp
 private val NextCardWidth = 280.dp
+
+/** The volume boost, warm so it never reads as the plain volume. The player is dark in every theme. */
+private val BoostColor = Color(0xFFFFC14D)
 
 /** Below back and lock, so the chip never sits on them. */
 private val LoopChipTop = 64.dp
@@ -224,7 +252,7 @@ internal fun ControlsLayer(session: PlayerSession, ui: PlayerUiState, actions: P
             FeedbackLayer(state, ui)
             if (!ui.locked) AutoSubtitleToast(session, ui)
             if (!ui.locked) LoopChip(session)
-            SkipAndNext(session, ui, showChrome)
+            SkipAndNext(session, ui, actions, showChrome)
         }
         if (failure != null) FailureCard(failure, state, actions)
     }
@@ -361,23 +389,48 @@ private fun Chrome(session: PlayerSession, ui: PlayerUiState, actions: PlayerAct
 @Composable
 private fun Transport(session: PlayerSession, ui: PlayerUiState, modifier: Modifier) {
     val playing = session.state.playWhenReady
+    // While a queue plays, previous and next stand outside the seek buttons (owner request of 2026-11-29).
+    val inQueue = session.state.queue != null
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Row(modifier, horizontalArrangement = Arrangement.spacedBy(TransportGap), verticalAlignment = Alignment.CenterVertically) {
-            TransportButton(Icons.Rounded.Replay10, R.string.player_back_10, SkipButtonSize, SkipIconSize) {
-                session.seekBy(-SEEK_BUTTON_MS)
+        BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            // Five buttons do not fit an upright phone at the usual gap, so the gap gives way before a button does.
+            val buttons = SkipButtonSize * 2 + PlayButtonSize + if (inQueue) QueueButtonSize * 2 else 0.dp
+            val gaps = if (inQueue) 4 else 2
+            val gap = ((maxWidth - buttons) / gaps).coerceIn(MinTransportGap, TransportGap)
+            TransportRow(session, ui, playing, inQueue, gap)
+        }
+    }
+}
+
+@Composable
+private fun TransportRow(session: PlayerSession, ui: PlayerUiState, playing: Boolean, inQueue: Boolean, gap: Dp) {
+    Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+        if (inQueue) {
+            TransportButton(Icons.Rounded.SkipPrevious, R.string.player_queue_previous, QueueButtonSize, QueueIconSize) {
+                session.skipPrevious()
                 ui.touch()
             }
-            TransportButton(
-                if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                if (playing) R.string.player_pause else R.string.player_play,
-                PlayButtonSize,
-                PlayIconSize,
-            ) {
-                session.togglePlay()
-                ui.touch()
-            }
-            TransportButton(Icons.Rounded.Forward10, R.string.player_forward_10, SkipButtonSize, SkipIconSize) {
-                session.seekBy(SEEK_BUTTON_MS)
+        }
+        TransportButton(Icons.Rounded.Replay10, R.string.player_back_10, SkipButtonSize, SkipIconSize) {
+            session.seekBy(-SEEK_BUTTON_MS)
+            ui.touch()
+        }
+        TransportButton(
+            if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            if (playing) R.string.player_pause else R.string.player_play,
+            PlayButtonSize,
+            PlayIconSize,
+        ) {
+            session.togglePlay()
+            ui.touch()
+        }
+        TransportButton(Icons.Rounded.Forward10, R.string.player_forward_10, SkipButtonSize, SkipIconSize) {
+            session.seekBy(SEEK_BUTTON_MS)
+            ui.touch()
+        }
+        if (inQueue) {
+            TransportButton(Icons.Rounded.SkipNext, R.string.player_queue_next, QueueButtonSize, QueueIconSize) {
+                session.skipNext()
                 ui.touch()
             }
         }
@@ -429,37 +482,142 @@ private fun BottomCluster(session: PlayerSession, ui: PlayerUiState, actions: Pl
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (maxWidth >= WideRowWidth) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    IconRow(session, ui, actions)
-                    Spacer(Modifier.weight(1f))
+                    // The buttons get what the time leaves, and are told how much that is.
+                    BoxWithConstraints(Modifier.weight(1f)) {
+                        IconRow(session, ui, actions, maxWidth)
+                    }
                     TimePill(state, ui)
                 }
             } else {
                 // A portrait video has no room for both on one line.
+                val width = maxWidth
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(FrameSpacing.S8)) {
                     TimePill(state, ui, Modifier.align(Alignment.End))
-                    IconRow(session, ui, actions, Modifier.align(Alignment.CenterHorizontally))
+                    IconRow(session, ui, actions, width, Modifier.align(Alignment.CenterHorizontally))
                 }
             }
         }
     }
 }
 
+/**
+ * The owner's buttons in the owner's order (owner request of 2026-11-29), then ⋮ More, which never leaves and never
+ * shrinks. In [available] width only so many buttons fit: the rest are left out of the row, and More lists them
+ * (review of 2026-12-03, where nine buttons in a portrait window squeezed More to nothing).
+ */
 @Composable
-private fun IconRow(session: PlayerSession, ui: PlayerUiState, actions: PlayerActions, modifier: Modifier = Modifier) {
-    val item = session.state.item
+private fun IconRow(
+    session: PlayerSession,
+    ui: PlayerUiState,
+    actions: PlayerActions,
+    available: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val state = session.state
+    val wanted = state.settings.playerButtonRow().filter { it.availableFor(state) }
+    val split = ButtonRow.split(wanted, available.value, RowIconSize.value, (RowPadding * 2).value)
+    val buttons = split.shown
+    LaunchedEffect(split.overflow) { ui.overflowButtons = split.overflow }
     GlassSurface(GlassKind.Control, FrameShapes.Chip, modifier = modifier.blurRegion(ui, "icons"), blur = false) {
-        Row(Modifier.padding(horizontal = FrameSpacing.S4)) {
-            RowIcon(Icons.Rounded.ClosedCaption, R.string.player_subtitles) { ui.openSheet(PlayerSheet.SUBTITLES) }
-            RowIcon(Icons.Rounded.Speaker, R.string.player_audio) { ui.openSheet(PlayerSheet.AUDIO) }
-            RowIcon(Icons.Rounded.Speed, R.string.player_speed) { ui.openSheet(PlayerSheet.SPEED) }
-            RowIcon(Icons.Rounded.AspectRatio, R.string.player_fit) {
-                actions.cycleAspect()
-                ui.touch()
-            }
-            if (item?.titleId != null && item.season != null) {
-                RowIcon(Icons.Rounded.VideoLibrary, R.string.player_episodes) { ui.openSheet(PlayerSheet.EPISODES) }
+        Row(Modifier.padding(horizontal = RowPadding)) {
+            buttons.forEach { button ->
+                RowIcon(button.iconFor(state), button.label) { runButton(button, session, ui, actions) }
             }
             RowIcon(Icons.Rounded.MoreHoriz, R.string.player_more) { ui.openSheet(PlayerSheet.MORE) }
+        }
+    }
+}
+
+internal val PlayerButton.icon: ImageVector
+    get() = when (this) {
+        PlayerButton.SUBTITLES -> Icons.Rounded.ClosedCaption
+        PlayerButton.AUDIO -> Icons.Rounded.Speaker
+        PlayerButton.SPEED -> Icons.Rounded.Speed
+        PlayerButton.FIT -> Icons.Rounded.AspectRatio
+        PlayerButton.EPISODES -> Icons.Rounded.VideoLibrary
+        PlayerButton.SCREENSHOT -> Icons.Rounded.PhotoCamera
+        PlayerButton.SLEEP -> Icons.Rounded.Bedtime
+        PlayerButton.AB_LOOP -> Icons.Rounded.Repeat
+        PlayerButton.ROTATE -> Icons.Rounded.ScreenRotation
+        // A-B repeat holds the plain repeat arrows, so repeat takes the loop while it is off.
+        PlayerButton.REPEAT -> Icons.Rounded.Loop
+        PlayerButton.SHUFFLE -> Icons.Rounded.Shuffle
+        PlayerButton.QUEUE -> Icons.AutoMirrored.Rounded.PlaylistPlay
+    }
+
+/** The icon as the player draws it: repeat and shuffle show whether they are on. */
+internal fun PlayerButton.iconFor(state: PlayerState): ImageVector = when (this) {
+    PlayerButton.REPEAT -> when (state.repeat) {
+        RepeatMode.OFF -> icon
+        RepeatMode.ALL -> Icons.Rounded.RepeatOn
+        RepeatMode.ONE -> Icons.Rounded.RepeatOneOn
+    }
+    PlayerButton.SHUFFLE -> if (state.queue?.shuffled == true) Icons.Rounded.ShuffleOn else icon
+    else -> icon
+}
+
+internal val PlayerButton.label: Int
+    @StringRes get() = when (this) {
+        PlayerButton.SUBTITLES -> R.string.player_subtitles
+        PlayerButton.AUDIO -> R.string.player_audio
+        PlayerButton.SPEED -> R.string.player_speed
+        PlayerButton.FIT -> R.string.player_fit
+        PlayerButton.EPISODES -> R.string.player_episodes
+        PlayerButton.SCREENSHOT -> R.string.player_screenshot
+        PlayerButton.SLEEP -> R.string.player_sleep_timer
+        PlayerButton.AB_LOOP -> R.string.player_ab_loop
+        PlayerButton.ROTATE -> R.string.player_rotate
+        PlayerButton.REPEAT -> R.string.player_repeat
+        PlayerButton.SHUFFLE -> R.string.player_shuffle
+        PlayerButton.QUEUE -> R.string.player_queue
+    }
+
+/**
+ * Episodes need a series, and a screenshot of a private file is never taken, so those buttons wait for them.
+ * Shuffle and "Up next" need a queue. Repeat does not: repeat one loops any single video.
+ */
+internal fun PlayerButton.availableFor(state: PlayerState): Boolean {
+    val item = state.item
+    return when (this) {
+        PlayerButton.EPISODES -> item?.titleId != null && item.season != null
+        PlayerButton.SCREENSHOT -> item?.isPrivate == false
+        PlayerButton.SHUFFLE, PlayerButton.QUEUE -> state.queue != null
+        else -> true
+    }
+}
+
+/** What a button does, the same from the row and from its row in More. */
+internal fun runButton(button: PlayerButton, session: PlayerSession, ui: PlayerUiState, actions: PlayerActions) {
+    when (button) {
+        PlayerButton.QUEUE -> ui.openSheet(PlayerSheet.QUEUE)
+        // From the row the new mode is said over the video. In More its own row says it, and the sheet stays open.
+        PlayerButton.REPEAT -> {
+            val mode = session.cycleRepeat()
+            if (ui.sheet == null) ui.feedback = Feedback.Repeat(mode)
+            ui.touch()
+        }
+        PlayerButton.SHUFFLE -> {
+            val on = session.toggleShuffle()
+            if (ui.sheet == null) ui.feedback = Feedback.Shuffle(on)
+            ui.touch()
+        }
+        PlayerButton.SUBTITLES -> ui.openSheet(PlayerSheet.SUBTITLES)
+        PlayerButton.AUDIO -> ui.openSheet(PlayerSheet.AUDIO)
+        PlayerButton.SPEED -> ui.openSheet(PlayerSheet.SPEED)
+        PlayerButton.EPISODES -> ui.openSheet(PlayerSheet.EPISODES)
+        PlayerButton.SLEEP -> ui.openSheet(PlayerSheet.SLEEP)
+        PlayerButton.AB_LOOP -> ui.openSheet(PlayerSheet.AB_LOOP)
+        PlayerButton.FIT -> {
+            ui.closeSheet()
+            actions.cycleAspect()
+        }
+        PlayerButton.SCREENSHOT -> {
+            ui.closeSheet()
+            actions.screenshot(withSubtitles = false)
+        }
+        PlayerButton.ROTATE -> {
+            ui.closeSheet()
+            actions.rotate()
         }
     }
 }
@@ -691,9 +849,14 @@ private fun FeedbackLayer(state: PlayerState, ui: PlayerUiState) {
                 is Feedback.Skip -> SkipMark(feedback.seconds, feedback.forward, Modifier.align(sideOf(feedback.forward)))
                 is Feedback.Seek -> SeekMark(feedback.deltaMs, Modifier.align(sideOf(feedback.deltaMs >= 0L)))
                 is Feedback.Brightness -> LevelMark(Icons.Rounded.BrightnessMedium, feedback.level, Modifier.align(Alignment.CenterStart))
-                is Feedback.Volume -> LevelMark(Icons.AutoMirrored.Rounded.VolumeUp, feedback.level, Modifier.align(Alignment.CenterEnd))
+                is Feedback.Volume -> VolumeMark(feedback.level, Modifier.align(Alignment.CenterEnd))
                 is Feedback.Zoom -> Chip(stringResource(R.string.player_times, formatSpeed(feedback.zoom)), Modifier.align(Alignment.TopCenter))
                 is Feedback.Message -> Chip(feedback.text, Modifier.align(Alignment.TopCenter), if (feedback.longer) LongFeedbackLines else 1)
+                is Feedback.Repeat -> Chip(stringResource(feedback.mode.message), Modifier.align(Alignment.TopCenter))
+                is Feedback.Shuffle -> Chip(
+                    stringResource(if (feedback.on) R.string.player_shuffle_now_on else R.string.player_shuffle_now_off),
+                    Modifier.align(Alignment.TopCenter),
+                )
                 null -> Unit
             }
             if (state.heldSpeed) {
@@ -704,6 +867,22 @@ private fun FeedbackLayer(state: PlayerState, ui: PlayerUiState) {
 }
 
 private const val HELD_SPEED = 2f
+
+/** What the chip says when the repeat button lands on a mode. */
+private val RepeatMode.message: Int
+    @StringRes get() = when (this) {
+        RepeatMode.OFF -> R.string.player_repeat_now_off
+        RepeatMode.ALL -> R.string.player_repeat_now_all
+        RepeatMode.ONE -> R.string.player_repeat_now_one
+    }
+
+/** The mode as the rows of More and "Up next" name it. */
+internal val RepeatMode.label: Int
+    @StringRes get() = when (this) {
+        RepeatMode.OFF -> R.string.player_repeat_off
+        RepeatMode.ALL -> R.string.player_repeat_all
+        RepeatMode.ONE -> R.string.player_repeat_one
+    }
 
 private fun sideOf(forward: Boolean): Alignment = if (forward) Alignment.CenterEnd else Alignment.CenterStart
 
@@ -728,21 +907,41 @@ private fun SeekMark(deltaMs: Long, modifier: Modifier) {
 }
 
 @Composable
-private fun LevelMark(icon: ImageVector, level: Float, modifier: Modifier) {
+private fun LevelMark(icon: ImageVector, level: Float, modifier: Modifier, fill: Color = FrameColors.OnMedia, label: String? = null) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(FrameSpacing.S8)) {
+        if (label != null) Text(bidiIsolate(label), style = FrameType.Label, color = fill, maxLines = 1)
         Canvas(Modifier.size(LevelBarWidth, LevelBarHeight)) {
             val radius = CornerRadius(size.width / 2f)
             drawRoundRect(FrameColors.OnMedia.copy(alpha = EmptyTrack), cornerRadius = radius)
             val filled = size.height * level.coerceIn(0f, 1f)
             drawRoundRect(
-                FrameColors.OnMedia,
+                fill,
                 topLeft = Offset(0f, size.height - filled),
                 size = Size(size.width, filled),
                 cornerRadius = radius,
             )
         }
-        Icon(icon, null, Modifier.size(IconSize), tint = FrameColors.OnMedia)
+        Icon(icon, null, Modifier.size(IconSize), tint = fill)
     }
+}
+
+/**
+ * The volume, 0 to 1, and past it the boost to 2. In the boost the bar fills again from the bottom in amber, and the
+ * percentage shows above it, so a boost is never mistaken for the plain volume.
+ */
+@Composable
+private fun VolumeMark(level: Float, modifier: Modifier) {
+    if (level <= 1f) {
+        LevelMark(Icons.AutoMirrored.Rounded.VolumeUp, level, modifier)
+        return
+    }
+    LevelMark(
+        icon = Icons.AutoMirrored.Rounded.VolumeUp,
+        level = (level - 1f) / (VolumeBoost.MAX - 1f),
+        modifier = modifier,
+        fill = BoostColor,
+        label = stringResource(R.string.player_percent, VolumeBoost.percent(level)),
+    )
 }
 
 @Composable
@@ -799,7 +998,7 @@ private fun BufferingMark(state: PlayerState, ui: PlayerUiState) {
 }
 
 @Composable
-private fun SkipAndNext(session: PlayerSession, ui: PlayerUiState, chromeShown: Boolean) {
+private fun SkipAndNext(session: PlayerSession, ui: PlayerUiState, actions: PlayerActions, chromeShown: Boolean) {
     val state = session.state
     val density = LocalDensity.current
     val next = state.next
@@ -818,16 +1017,20 @@ private fun SkipAndNext(session: PlayerSession, ui: PlayerUiState, chromeShown: 
             .padding(horizontal = EdgeGutter, vertical = FrameSpacing.S16),
     ) {
         Box(Modifier.align(Alignment.BottomEnd).padding(bottom = lift)) {
+            AnimatedVisibility(visible = state.deleteOffer, enter = fadeIn(), exit = fadeOut()) {
+                DeleteOfferCard(session, actions)
+            }
             AnimatedVisibility(visible = next != null, enter = fadeIn(), exit = fadeOut()) {
                 if (next != null) NextEpisodeCard(session, next)
             }
-            AnimatedVisibility(visible = next == null && skipLabel != null, enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(visible = next == null && !state.deleteOffer && skipLabel != null, enter = fadeIn(), exit = fadeOut()) {
                 if (skipLabel != null) WhitePill(stringResource(skipLabel), session::skipSegment)
             }
             // No credits data: a light button in the last minute, which never counts down.
-            AnimatedVisibility(visible = next == null && skipLabel == null && state.nextHint, enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(visible = next == null && !state.deleteOffer && skipLabel == null && state.nextHint, enter = fadeIn(), exit = fadeOut()) {
                 OutlinePill(
-                    text = stringResource(R.string.player_next_light),
+                    // In a queue what follows is not always an episode.
+                    text = stringResource(if (state.queue != null) R.string.player_queue_next else R.string.player_next_light),
                     onClick = session::playNext,
                     icon = Icons.Rounded.SkipNext,
                 )
@@ -877,10 +1080,12 @@ private fun NextEpisodeCard(session: PlayerSession, card: NextCard) {
         ) {
             val seconds = card.seconds
             Text(
-                text = if (seconds != null) {
-                    pluralStringResource(R.plurals.player_next_in, seconds, seconds)
-                } else {
-                    stringResource(R.string.player_next_episode)
+                // A queue's next video is not always an episode, so its card says "Up next".
+                text = when {
+                    seconds != null && card.fromQueue -> pluralStringResource(R.plurals.player_up_next_in, seconds, seconds)
+                    seconds != null -> pluralStringResource(R.plurals.player_next_in, seconds, seconds)
+                    card.fromQueue -> stringResource(R.string.player_up_next)
+                    else -> stringResource(R.string.player_next_episode)
                 },
                 style = FrameType.Label,
                 color = FrameColors.OnMedia,
@@ -901,6 +1106,50 @@ private fun NextEpisodeCard(session: PlayerSession, card: NextCard) {
                 } else {
                     OutlinePill(stringResource(R.string.player_cancel), session::cancelNext)
                 }
+            }
+        }
+    }
+}
+
+/**
+ * «بعد انتهاء الفيديو»: the file is finished, so the card asks whether to delete it. "Delete…" only opens the app's
+ * own confirmation, which names the file and deletes on its red confirm; "Keep" lets the end go on as usual.
+ */
+@Composable
+private fun DeleteOfferCard(session: PlayerSession, actions: PlayerActions) {
+    val item = session.state.item
+    // Owner decision of 2026-12-03: the card waits a few seconds and goes by itself, and this bar shows how long is
+    // left. It is read while drawing, so the countdown recomposes nothing.
+    val until = session.state.deleteOfferUntil
+    val left = remember(until) { Animatable(DeleteOffer.fractionLeft(SystemClock.elapsedRealtime(), until)) }
+    LaunchedEffect(until) {
+        val millis = DeleteOffer.millisLeft(SystemClock.elapsedRealtime(), until).toInt()
+        left.animateTo(0f, tween(millis, easing = LinearEasing))
+    }
+    GlassSurface(GlassKind.Control, FrameShapes.Card, modifier = Modifier.widthIn(max = NextCardWidth), blur = false) {
+        Column(
+            // As wide as its widest line, so the bar spans the card and does not stretch it.
+            Modifier.width(IntrinsicSize.Max).padding(FrameSpacing.S16),
+            verticalArrangement = Arrangement.spacedBy(FrameSpacing.S8),
+        ) {
+            Canvas(Modifier.fillMaxWidth().height(RailThin)) {
+                val radius = CornerRadius(size.height / 2f)
+                drawRoundRect(FrameColors.OnMedia.copy(alpha = EmptyTrack), cornerRadius = radius)
+                drawRoundRect(FrameColors.OnMedia, size = Size(size.width * left.value, size.height), cornerRadius = radius)
+            }
+            Text(stringResource(R.string.player_delete_offer), style = FrameType.Label, color = FrameColors.OnMedia)
+            item?.let {
+                Text(
+                    text = bidiIsolate(listOfNotNull(it.title, it.subtitle).joinToString(" • ")),
+                    style = FrameType.Body,
+                    color = FrameColors.OnMedia,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(FrameSpacing.S8)) {
+                OutlinePill(stringResource(R.string.player_delete_offer_keep), session::keepFinished)
+                WhitePill(stringResource(R.string.player_delete_offer_delete), actions::deleteFinished)
             }
         }
     }
