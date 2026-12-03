@@ -27,6 +27,16 @@ enum class PlayerButton(val id: String, val defaultOn: Boolean, val alwaysInMore
     SLEEP("sleep", defaultOn = false, alwaysInMore = true),
     AB_LOOP("abloop", defaultOn = false, alwaysInMore = true),
     ROTATE("rotate", defaultOn = false, alwaysInMore = true),
+
+    // Playlists (owner request of 2026-11-29). Off by default, so each is a row of More until the owner turns it on.
+    /** Repeat off, all or one. */
+    REPEAT("repeat", defaultOn = false, alwaysInMore = false),
+
+    /** Shuffle the queue. It shows only while a queue plays. */
+    SHUFFLE("shuffle", defaultOn = false, alwaysInMore = false),
+
+    /** The "Up next" sheet. It shows only while a queue plays. */
+    QUEUE("queue", defaultOn = false, alwaysInMore = false),
     ;
 
     companion object {

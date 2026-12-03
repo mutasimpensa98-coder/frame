@@ -63,7 +63,7 @@ class MigrationSchemaTest {
         val addColumn = Regex("""^ALTER TABLE `\w+` ADD COLUMN """)
         (
             Migrations.STATEMENTS_1_2 + Migrations.STATEMENTS_2_3 + Migrations.STATEMENTS_3_4 + Migrations.STATEMENTS_4_5 +
-                Migrations.STATEMENTS_5_6 + Migrations.STATEMENTS_6_7
+                Migrations.STATEMENTS_5_6 + Migrations.STATEMENTS_6_7 + Migrations.STATEMENTS_7_8
         ).forEach { sql ->
             assertTrue(sql, sql.startsWith("CREATE ") || addColumn.containsMatchIn(sql))
         }
@@ -164,6 +164,44 @@ class MigrationSchemaTest {
         assertEquals(listOf("ALTER TABLE `Title` ADD COLUMN `myRating` INTEGER"), Migrations.STATEMENTS_6_7)
         assertEquals(6, Migrations.MIGRATION_6_7.startVersion)
         assertEquals(7, Migrations.MIGRATION_6_7.endVersion)
+    }
+
+    @Test
+    fun stepEightOnlyCreatesThePlaylistTablesAsRoomExpects() {
+        val old = entities(7)
+        val new = entities(8)
+        assertEquals(old.keys + setOf("Playlist", "PlaylistItem"), new.keys)
+        // No table the phone already holds changes, so the library, its progress and the ratings stay as they are.
+        for (table in old.keys) {
+            assertEquals(old.getValue(table).createSql(table), new.getValue(table).createSql(table))
+            assertEquals(old.getValue(table).indexSql(table), new.getValue(table).indexSql(table))
+        }
+        val created = ArrayList<String>()
+        for (table in listOf("Playlist", "PlaylistItem")) {
+            val entity = new.getValue(table)
+            assertTrue("no statement creates $table", entity.createSql(table) in Migrations.STATEMENTS_7_8)
+            entity.indexSql(table).forEach { assertTrue("no statement creates $it", it in Migrations.STATEMENTS_7_8) }
+            created += entity.createSql(table)
+            created += entity.indexSql(table)
+        }
+        assertEquals(created.toSet(), Migrations.STATEMENTS_7_8.toSet())
+        assertEquals(created.size, Migrations.STATEMENTS_7_8.size)
+        assertTrue(new.getValue("Playlist").indexSql("Playlist").isEmpty())
+        assertEquals(2, new.getValue("PlaylistItem").indexSql("PlaylistItem").size)
+        assertEquals(7, Migrations.MIGRATION_7_8.startVersion)
+        assertEquals(8, Migrations.MIGRATION_7_8.endVersion)
+    }
+
+    @Test
+    fun aPlaylistItemIsKeptByItsFileAndItsPlace() {
+        assertEquals(
+            listOf("id", "playlistId", "position", "fileId", "name", "durationMs", "addedAt"),
+            columns(entities(8).getValue("PlaylistItem")),
+        )
+        assertEquals(listOf("id", "name", "createdAt", "updatedAt"), columns(entities(8).getValue("Playlist")))
+        for (column in listOf("playlistId", "position", "fileId", "name", "durationMs", "addedAt")) {
+            assertEquals("true", field(8, "PlaylistItem", column).getValue("notNull").jsonPrimitive.content)
+        }
     }
 
     @Test

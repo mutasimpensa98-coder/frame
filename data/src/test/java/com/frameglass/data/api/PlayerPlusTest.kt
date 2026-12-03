@@ -23,6 +23,9 @@ class PlayerPlusTest {
     private val sleep = PlayerButton.SLEEP
     private val loop = PlayerButton.AB_LOOP
     private val rotate = PlayerButton.ROTATE
+    private val repeat = PlayerButton.REPEAT
+    private val shuffle = PlayerButton.SHUFFLE
+    private val queue = PlayerButton.QUEUE
     private val buttonsKey = stringPreferencesKey("playerButtons")
     private val equaliserKey = stringPreferencesKey("equaliser")
 
@@ -32,15 +35,16 @@ class PlayerPlusTest {
         assertEquals(PlayerButtons.Default, AppSettings().playerButtonRow())
         assertEquals(PlayerButtons.DefaultOrder, AppSettings().playerButtonOrder())
         assertNull(AppSettings().playerButtons)
-        // Nothing the default row hides needs a row of its own in More: those were rows of More already.
-        assertEquals(emptyList<PlayerButton>(), PlayerButtons.inMore(null))
+        // What the default row hides and was a row of More already needs no row of its own there. Repeat, shuffle
+        // and the queue (2026-11-29) never were rows of More, so they are until the owner makes them buttons.
+        assertEquals(listOf(repeat, shuffle, queue), PlayerButtons.inMore(null))
     }
 
     @Test
     fun theOrderAndTheSwitchesAreKeptApart() {
-        val order = listOf(speed, subtitles, audio, fit, episodes, screenshot, sleep, loop, rotate)
+        val order = listOf(speed, subtitles, audio, fit, episodes, screenshot, sleep, loop, rotate, repeat, shuffle, queue)
         val set = AppSettings().withPlayerButtonOrder(order)
-        assertEquals("speed,subtitles,audio,fit,episodes,-screenshot,-sleep,-abloop,-rotate", set.playerButtons)
+        assertEquals("speed,subtitles,audio,fit,episodes,-screenshot,-sleep,-abloop,-rotate,-repeat,-shuffle,-queue", set.playerButtons)
         assertEquals(listOf(speed, subtitles, audio, fit, episodes), set.playerButtonRow())
         val withShot = set.withPlayerButtons(PlayerButtons.toggle(set.playerButtonRow(), screenshot, on = true, set.playerButtonOrder()))
         assertEquals(listOf(speed, subtitles, audio, fit, episodes, screenshot), withShot.playerButtonRow())
@@ -55,11 +59,11 @@ class PlayerPlusTest {
         val set = AppSettings().withPlayerButtons(listOf(fit, sleep))
         assertEquals(listOf(fit, sleep), set.playerButtonRow())
         // The four that were always rows of More stay there; the rest join More while they are off.
-        assertEquals(listOf(subtitles, audio, speed, episodes), PlayerButtons.inMore(set.playerButtons))
+        assertEquals(listOf(subtitles, audio, speed, episodes, repeat, shuffle, queue), PlayerButtons.inMore(set.playerButtons))
         // Every button can go, because More holds them all then.
         val none = AppSettings().withPlayerButtons(emptyList())
         assertEquals(emptyList<PlayerButton>(), none.playerButtonRow())
-        assertEquals(listOf(subtitles, audio, speed, fit, episodes), PlayerButtons.inMore(none.playerButtons))
+        assertEquals(listOf(subtitles, audio, speed, fit, episodes, repeat, shuffle, queue), PlayerButtons.inMore(none.playerButtons))
         for (button in PlayerButton.entries) {
             assertTrue(button.name, button.alwaysInMore || button in PlayerButtons.inMore(none.playerButtons))
         }
@@ -72,7 +76,7 @@ class PlayerPlusTest {
         assertEquals(listOf(audio, speed, fit, episodes, subtitles), PlayerButtons.parse("audio,subtitles"))
         assertEquals(listOf(subtitles, audio, speed, fit, episodes), PlayerButtons.parse("fit,-sleep"))
         assertEquals(
-            "audio,speed,fit,episodes,-screenshot,-sleep,-abloop,-rotate,subtitles",
+            "audio,speed,fit,episodes,-screenshot,-sleep,-abloop,-rotate,-repeat,-shuffle,-queue,subtitles",
             PlayerButtons.normalise("audio,subtitles"),
         )
     }
@@ -105,7 +109,7 @@ class PlayerPlusTest {
         assertEquals(PlayerButtons.DefaultOrder, PlayerButtons.complete(emptyList()))
         assertEquals(PlayerButtons.DefaultOrder, PlayerButtons.complete(PlayerButtons.DefaultOrder + audio))
         assertEquals(
-            listOf(subtitles, rotate, audio, speed, fit, episodes, screenshot, sleep, loop),
+            listOf(subtitles, rotate, repeat, shuffle, queue, audio, speed, fit, episodes, screenshot, sleep, loop),
             PlayerButtons.complete(listOf(rotate, audio)),
         )
     }
@@ -148,7 +152,7 @@ class PlayerPlusTest {
         val file = mutablePreferencesOf()
         SettingsPrefs.write(file, chosen())
         assertEquals(chosen(), SettingsPrefs.read(file))
-        assertEquals("rotate,-fit,-episodes,-screenshot,-sleep,-abloop,-subtitles,audio,-speed", file[buttonsKey])
+        assertEquals("rotate,-repeat,-shuffle,-queue,-fit,-episodes,-screenshot,-sleep,-abloop,-subtitles,audio,-speed", file[buttonsKey])
         assertEquals("bands:100,-200,300", file[equaliserKey])
     }
 

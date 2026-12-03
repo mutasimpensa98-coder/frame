@@ -14,6 +14,8 @@ import com.frameglass.data.api.LibraryRepository
 import com.frameglass.data.api.MediaManager
 import com.frameglass.data.api.OnlineSubtitles
 import com.frameglass.data.api.PlaybackRepository
+import com.frameglass.data.api.Playlists
+import com.frameglass.data.api.PlaylistsOwner
 import com.frameglass.data.api.PrivateVault
 import com.frameglass.data.api.SettingsRepository
 import com.frameglass.data.api.UpdatesOwner
@@ -37,6 +39,7 @@ import com.frameglass.data.repo.MediaManagerImpl
 import com.frameglass.data.repo.NetConfigImpl
 import com.frameglass.data.repo.OnlineSubtitlesImpl
 import com.frameglass.data.repo.PlaybackRepositoryImpl
+import com.frameglass.data.repo.PlaylistsImpl
 import com.frameglass.data.repo.PrivateVaultImpl
 import com.frameglass.data.repo.ResourceLabels
 import com.frameglass.data.repo.SettingsStore
@@ -83,7 +86,7 @@ object FrameData {
 }
 
 /** The manual container per section 4.2: no Hilt. Workers reach it through [of]. */
-internal class DataServices(context: Context, clock: Clock) : FrameServices, UpdatesOwner {
+internal class DataServices(context: Context, clock: Clock) : FrameServices, UpdatesOwner, PlaylistsOwner {
     /** Offline playback never depends on background work, so a failure here is logged and must not crash the app. */
     val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO + CoroutineName("frame-data") +
@@ -190,6 +193,9 @@ internal class DataServices(context: Context, clock: Clock) : FrameServices, Upd
     }
 
     override val updates: AppUpdates get() = updateManager
+
+    /** Owner request of 2026-11-29: the owner's own lists of videos, and the queues made from a folder or a list. */
+    override val playlists: Playlists by lazy { PlaylistsImpl(db, snapshots, labels, clock) }
 
     override val subtitles: OnlineSubtitles by lazy {
         OnlineSubtitlesImpl(db, settingsStore, config, subtitleClient, sidecarLabels, AutoTried(File(context.filesDir, "subs-auto")))

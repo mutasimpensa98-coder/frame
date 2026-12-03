@@ -524,6 +524,8 @@ internal class PrivateVaultImpl(
                 },
             )
             scan.deleteFiles(listOf(file.rowId))
+            // A playlist must not go on naming a video that is private now. A copy left in the library keeps its place.
+            if (scan.byFileId(file.fileId).isEmpty()) db.playlists().forgetFile(file.fileId)
             saved += hideWatch(file)
             val titleId = file.titleId
             if (titleId != null && scan.filesOfTitle(titleId).isEmpty()) db.meta().deleteQueue(titleId)

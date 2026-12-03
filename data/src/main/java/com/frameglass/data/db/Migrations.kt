@@ -83,4 +83,19 @@ internal object Migrations {
     val MIGRATION_6_7 = object : Migration(6, 7) {
         override fun migrate(db: SupportSQLiteDatabase) = STATEMENTS_6_7.forEach(db::execSQL)
     }
+
+    /** The owner's playlists: two new tables, so no saved row of any other table is touched. */
+    val STATEMENTS_7_8: List<String> = listOf(
+        "CREATE TABLE IF NOT EXISTS `Playlist` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, " +
+            "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS `PlaylistItem` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+            "`playlistId` INTEGER NOT NULL, `position` INTEGER NOT NULL, `fileId` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+            "`durationMs` INTEGER NOT NULL, `addedAt` INTEGER NOT NULL)",
+        "CREATE INDEX IF NOT EXISTS `index_PlaylistItem_playlistId` ON `PlaylistItem` (`playlistId`)",
+        "CREATE INDEX IF NOT EXISTS `index_PlaylistItem_fileId` ON `PlaylistItem` (`fileId`)",
+    )
+
+    val MIGRATION_7_8 = object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) = STATEMENTS_7_8.forEach(db::execSQL)
+    }
 }

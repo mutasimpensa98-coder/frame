@@ -424,3 +424,30 @@ data class VaultSidecar(
     /** Another video reads the same subtitle, so the original stayed where it was. */
     val keptOriginal: Boolean,
 )
+
+/** A playlist the owner made (owner request of 2026-11-29). Its videos are [PlaylistItem] rows. */
+@Entity(tableName = "Playlist")
+data class Playlist(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val createdAt: Long,
+    /** When the list or its name last changed, which puts it first on the Playlists page. */
+    val updatedAt: Long,
+)
+
+/**
+ * One video of a playlist. It is kept by [fileId], the identity of the file's content, so it survives a rename, a
+ * move and a new match of its title. [name] and [durationMs] are what the row showed when it was added, for a file
+ * the library has since forgotten: the row then stays in the list, dimmed, and is not removed behind the owner's back.
+ */
+@Entity(tableName = "PlaylistItem", indices = [Index("playlistId"), Index("fileId")])
+data class PlaylistItem(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val playlistId: Long,
+    /** The place in the list, from 0. Rewritten for the whole list on every change of order. */
+    val position: Int,
+    val fileId: String,
+    val name: String,
+    val durationMs: Long,
+    val addedAt: Long,
+)

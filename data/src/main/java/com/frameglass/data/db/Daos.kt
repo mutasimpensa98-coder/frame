@@ -705,3 +705,47 @@ interface VaultDao {
     @Query("DELETE FROM VaultSidecar WHERE itemId = :itemId")
     suspend fun deleteSidecars(itemId: Long)
 }
+
+/** The owner's playlists (owner request of 2026-11-29). */
+@Dao
+interface PlaylistDao {
+    @Query("SELECT * FROM Playlist ORDER BY updatedAt DESC, id DESC")
+    suspend fun playlists(): List<Playlist>
+
+    @Query("SELECT * FROM Playlist WHERE id = :id")
+    suspend fun playlist(id: Long): Playlist?
+
+    @Query("SELECT * FROM PlaylistItem ORDER BY playlistId, position, id")
+    suspend fun allItems(): List<PlaylistItem>
+
+    @Query("SELECT * FROM PlaylistItem WHERE playlistId = :playlistId ORDER BY position, id")
+    suspend fun items(playlistId: Long): List<PlaylistItem>
+
+    @Insert
+    suspend fun insert(playlist: Playlist): Long
+
+    @Insert
+    suspend fun insertItems(items: List<PlaylistItem>)
+
+    @Query("UPDATE Playlist SET name = :name, updatedAt = :at WHERE id = :id")
+    suspend fun rename(id: Long, name: String, at: Long)
+
+    @Query("UPDATE Playlist SET updatedAt = :at WHERE id = :id")
+    suspend fun touch(id: Long, at: Long)
+
+    @Query("DELETE FROM Playlist WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("DELETE FROM PlaylistItem WHERE playlistId = :playlistId")
+    suspend fun deleteItems(playlistId: Long)
+
+    @Query("DELETE FROM PlaylistItem WHERE id = :id AND playlistId = :playlistId")
+    suspend fun deleteItem(playlistId: Long, id: Long)
+
+    @Query("UPDATE PlaylistItem SET position = :position WHERE id = :id")
+    suspend fun setPosition(id: Long, position: Int)
+
+    /** The video went into the private folder, so no list names it any more. */
+    @Query("DELETE FROM PlaylistItem WHERE fileId = :fileId")
+    suspend fun forgetFile(fileId: String)
+}

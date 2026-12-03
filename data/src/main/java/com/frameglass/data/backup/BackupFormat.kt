@@ -12,6 +12,7 @@ import com.frameglass.data.api.HomeRows
 import com.frameglass.data.api.SavedRows
 import com.frameglass.data.api.MatchState
 import com.frameglass.data.api.PlayerButtons
+import com.frameglass.data.api.PlaylistRules
 import com.frameglass.data.api.MyRating
 import com.frameglass.data.api.SegmentKind
 import com.frameglass.data.api.ThemeId
@@ -420,7 +421,63 @@ internal data class BackupDoc(
     val audioDelays: List<BackupDelay>,
     val intros: List<BackupIntro>,
     val excluded: List<BackupExcluded> = emptyList(),
+    // ---- Playlists (owner request of 2026-11-29). One field; keep this block whole. ----
+    /** The owner's playlists. Null in a backup written before them, which keeps the lists the phone holds. */
+    val playlists: List<BackupPlaylist>? = null,
+    // ---- End of playlists. ----
 )
+
+// ---- Playlists (owner request of 2026-11-29). Keep this block whole. ----
+
+/** A playlist with its videos in order. */
+@Serializable
+internal data class BackupPlaylist(
+    val name: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val items: List<BackupPlaylistItem>,
+)
+
+/** One video of a playlist, by the identity of its file, as BackupFile.fileId and BackupFilePrefs.fileId are. */
+@Serializable
+internal data class BackupPlaylistItem(val fileId: String, val name: String, val durationMs: Long, val addedAt: Long)
+
+/** A playlist on the phone, as far as a restore needs to know it. */
+internal data class PhonePlaylist(val id: Long, val name: String, val fileIds: List<String>)
+
+/**
+ * What a restore does to the playlists: [create] are new lists, and [append] are videos to put at the end of a list
+ * the phone already has, by its id.
+ */
+internal data class PlaylistRestore(val create: List<BackupPlaylist>, val append: Map<Long, List<BackupPlaylistItem>>)
+
+/** Playlists through a restore. Pure, so an old backup and a new one are tested without a phone. */
+internal object BackupPlaylists {
+    /**
+     * A restore never takes a list or a video away. A backup from before playlists changes nothing. A saved list
+     * whose name the phone already has gives that list the videos it lacks, at its end; any other saved list is made
+     * new. Two saved lists of one name count as one. A video that is in the private folder now ([vaulted]) stays out,
+     * and a saved list with no video left to give is still made, empty, because the owner named it.
+     */
+    fun plan(saved: List<BackupPlaylist>?, onPhone: List<PhonePlaylist>, vaulted: Set<String>): PlaylistRestore {
+        if (saved == null) return PlaylistRestore(emptyList(), emptyMap())
+        val create = ArrayList<BackupPlaylist>()
+        val append = LinkedHashMap<Long, List<BackupPlaylistItem>>()
+        for ((name, lists) in saved.groupBy { it.name }) {
+            val items = lists.flatMap { it.items }.filter { it.fileId !in vaulted }.distinctBy { it.fileId }
+            val held = onPhone.firstOrNull { it.name == name }
+            if (held == null) {
+                create += lists.first().copy(items = items)
+            } else {
+                val lacking = PlaylistRules.added(held.fileIds, items.map { it.fileId }).toSet()
+                val extra = items.filter { it.fileId in lacking }
+                if (extra.isNotEmpty()) append[held.id] = extra
+            }
+        }
+        return PlaylistRestore(create, append)
+    }
+}
+// ---- End of playlists. ----
 
 /** Takes everything that belongs to the private folder out of a backup, safety copies included. */
 internal object BackupPrivacy {
@@ -432,6 +489,8 @@ internal object BackupPrivacy {
         seriesPrefs = doc.seriesPrefs.filter { it.titleId !in titles },
         filePrefs = doc.filePrefs.filter { it.fileId !in files },
         intros = doc.intros.filter { it.titleId !in titles },
+        // A list never names a private video: its row leaves the list on the way in, and this holds whatever is left.
+        playlists = doc.playlists?.map { list -> list.copy(items = list.items.filter { it.fileId !in files }) },
     )
 }
 
@@ -515,6 +574,10 @@ internal object BackupCodec {
         for (intro in doc.intros) {
             require(intro.titleId in titleIds, "intro of an unknown title")
             require(isEnum<SegmentKind>(intro.kind) && intro.endMs >= intro.startMs, "bad intro")
+        }
+        for (list in doc.playlists.orEmpty()) {
+            require(PlaylistRules.name(list.name) == list.name, "bad playlist name")
+            list.items.forEach { require(it.fileId.isNotEmpty() && it.durationMs >= 0, "bad playlist video") }
         }
     }
 }
