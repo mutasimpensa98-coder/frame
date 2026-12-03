@@ -13,6 +13,13 @@ internal object AppLinks {
     const val ACTION_DELETE_FILE = "com.frameglass.player.action.DELETE_FILE"
     private const val EXTRA_FILE_ROW = "fileRowId"
     private const val EXTRA_NAME = "name"
+    private const val EXTRA_PASS = "pass"
+
+    /**
+     * Known to this run of the app alone. MainActivity is the launcher activity, so any app can send it an intent,
+     * and a delete intent without this value is a plain launch.
+     */
+    private val deletePass: String = java.util.UUID.randomUUID().toString()
 
     /**
      * Clear-top brings back the MainActivity below the player. When the player is its task's root, the player closes
@@ -30,11 +37,13 @@ internal object AppLinks {
         .setAction(ACTION_DELETE_FILE)
         .putExtra(EXTRA_FILE_ROW, fileRowId)
         .putExtra(EXTRA_NAME, name)
+        .putExtra(EXTRA_PASS, deletePass)
         .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
     /** The file a delete intent names, or null for any other intent. */
     fun deleteOf(intent: Intent?): DeleteLink? {
         if (intent?.action != ACTION_DELETE_FILE) return null
+        if (intent.getStringExtra(EXTRA_PASS) != deletePass) return null
         val id = intent.getLongExtra(EXTRA_FILE_ROW, -1L).takeIf { it >= 0 } ?: return null
         return DeleteLink(id, intent.getStringExtra(EXTRA_NAME).orEmpty())
     }

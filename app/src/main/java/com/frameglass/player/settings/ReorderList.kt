@@ -203,8 +203,11 @@ internal fun <K : Any> ReorderList(
     val latestSaved by rememberUpdatedState(saved)
     val save by rememberUpdatedState(onSave)
 
-    // A saved order ends the drop's own order: it is that order saved, or something newer.
+    // A saved order ends the drop's own order: it is that order saved, or something newer. A row deleted while a
+    // finger held its handle never reports the end of its drag, so the drag ends here, or no row could be lifted again.
     LaunchedEffect(saved) {
+        val held = drag.key
+        if (held != null && held !in saved) drag.drop()
         if (drag.key == null) state.dragged = null
     }
 

@@ -72,6 +72,8 @@ internal class AndroidApkTools(private val context: Context) : ApkTools {
         }
         var id = -1
         return try {
+            // A session left by an earlier try holds a whole copy of the APK until Android clears it.
+            installer.mySessions.forEach { abandon(installer, it.sessionId) }
             id = installer.createSession(params)
             installer.openSession(id).use { session ->
                 file.inputStream().use { input ->

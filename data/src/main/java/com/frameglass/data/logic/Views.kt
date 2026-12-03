@@ -65,8 +65,8 @@ internal object TitleLists {
     // Real titles first, so Library opens on posters and not on the camera roll.
     private val BY_RECENT_TITLES_FIRST = compareBy<TitleInfo> { it.isClip }.then(BY_RECENT)
 
-    // The titles the owner rated, best first, then the rest by name.
-    private val BY_MY_RATING = compareByDescending<TitleInfo> { it.myRating ?: 0 }.then(BY_NAME)
+    // The titles the owner rated, best first, then the rest by name, real titles before the camera roll.
+    private val BY_MY_RATING = compareByDescending<TitleInfo> { it.myRating ?: 0 }.thenBy { it.isClip }.then(BY_NAME)
 
     fun library(s: Snapshot, filter: LibraryFilter, sort: LibrarySort): List<TitleCard> =
         sorted(pool(s, filter), sort).map { it.card() }
@@ -170,7 +170,11 @@ internal object HomeBuilder {
             listOfNotNull(watchlistRow(shown)) + rows(titles, s).take(slots) +
                 s.settings.savedRows.orEmpty().mapNotNull { savedRow(s, it) } + listOfNotNull(videosRow(shown))
         } else {
-            chosenRows(layout.visible, s, shown, titles)
+            // With nothing to show in any chosen row and nothing to continue, Home still shows what was added
+            // last, as the automatic Home does: the page lists that row as off before the owner's first change.
+            chosenRows(layout.visible, s, shown, titles).ifEmpty {
+                if (continuing.isEmpty()) listOfNotNull(row(HomeRowKind.RECENT, null, TitleLists.recent(titles))) else emptyList()
+            }
         }
         return HomeFeed(
             heroes = heroes,
