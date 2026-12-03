@@ -176,6 +176,32 @@ class PlayerPlusRulesTest {
     }
 
     @Test
+    fun aSeekBackBeforeThePointThatRaisedTheOfferTakesItBack() {
+        // Review of 2026-12-03: the card stayed up after a seek out of the credits and hid the next-episode card.
+        val creditsStart = 40 * 60_000L
+        assertTrue(DeleteOffer.withdrawnBySeek(creditsStart, creditsStart - 1))
+        assertTrue(DeleteOffer.withdrawnBySeek(creditsStart, 0))
+        // A seek inside the credits, or on past them, leaves the question where it is.
+        assertFalse(DeleteOffer.withdrawnBySeek(creditsStart, creditsStart))
+        assertFalse(DeleteOffer.withdrawnBySeek(creditsStart, creditsStart + 30_000))
+        // No offer on screen: nothing to take back.
+        assertFalse(DeleteOffer.withdrawnBySeek(null, 0))
+    }
+
+    @Test
+    fun anOfferTakenBackBySeekingMayComeAgain() {
+        // Taken back is not answered, so the same rules that raised it raise it again at the credits or at the end.
+        fun credits(answered: Boolean) = AfterEndRules.atCredits(
+            AfterVideoEnds.OFFER_DELETE, sleepsAtEnd = false, looping = false, fullWindow = true, canDelete = true, answered = answered,
+        )
+        assertTrue(credits(answered = false))
+        assertEquals(EndStep.OFFER_DELETE, atEnd(AfterVideoEnds.OFFER_DELETE, answered = false))
+        // "Keep" and "Delete…" are answers, and the offer does not come back after either.
+        assertFalse(credits(answered = true))
+        assertEquals(EndStep.USUAL, atEnd(AfterVideoEnds.OFFER_DELETE, answered = true))
+    }
+
+    @Test
     fun hdrHeadroomIsLowUnderControlsAndFreeAlone() {
         assertEquals(HdrHeadroom.WITH_CONTROLS, HdrHeadroom.choose(isHdr = true, overlayShown = true))
         assertEquals(HdrHeadroom.NO_LIMIT, HdrHeadroom.choose(isHdr = true, overlayShown = false))

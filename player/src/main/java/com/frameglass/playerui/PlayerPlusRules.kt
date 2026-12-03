@@ -141,6 +141,17 @@ internal object AfterEndRules {
         choice == AfterVideoEnds.OFFER_DELETE && !inQueue && !sleepsAtEnd && !looping && fullWindow && canDelete && !answered
 }
 
+/** The delete offer once it is on screen (review and owner decision of 2026-12-03). */
+internal object DeleteOffer {
+    /**
+     * True when a seek to [positionMs] takes the offer back. It was raised when playback reached [raisedAtMs], the
+     * start of the credits or the end of the video: gone back before that point, the owner is watching again, and
+     * a card left up would hide the next-episode card, the Next button and Skip intro. It is not an answer, so the
+     * offer may come again when playback gets there again.
+     */
+    fun withdrawnBySeek(raisedAtMs: Long?, positionMs: Long): Boolean = raisedAtMs != null && positionMs < raisedAtMs
+}
+
 /**
  * The player's lower row on a narrow window (review of 2026-12-03). ⋮ More is the only way to Info, Set intro and
  * Mark watched, so it always keeps its full size, and the owner's buttons take the room that is left, in the

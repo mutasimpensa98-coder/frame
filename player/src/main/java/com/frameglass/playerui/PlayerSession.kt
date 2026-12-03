@@ -200,6 +200,9 @@ internal class PlayerSession(context: Context) {
     /** «بعد انتهاء الفيديو»: the owner answered the delete offer for this item, so it does not come again. */
     private var deleteAnswered = false
 
+    /** Where playback was when the delete offer on screen was raised, or null with no offer up. */
+    private var deleteOfferAtMs: Long? = null
+
     /** The window is the pop-up, where no card can be answered. */
     private var pictureInPicture = false
     private var routeJob: Job? = null
@@ -249,7 +252,10 @@ internal class PlayerSession(context: Context) {
             reason: Int,
         ) {
             // A seek from anywhere, the notification included, is no playback into the credits.
-            if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) lastTickMs = null
+            if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) {
+                lastTickMs = null
+                withdrawDeleteOffer(newPosition.positionMs)
+            }
             syncPosition()
         }
 
@@ -427,6 +433,7 @@ internal class PlayerSession(context: Context) {
         creditsDismissed = false
         creditsMarked = false
         deleteAnswered = false
+        deleteOfferAtMs = null
         lastTickMs = null
         second.clear()
         loopJob?.cancel()
@@ -639,11 +646,15 @@ internal class PlayerSession(context: Context) {
         val position = player.currentPosition
         val previous = lastTickMs
         lastTickMs = position
-        if (creditsMarked || finishedMarked || !positionKnown || switching) return
+        if (finishedMarked || !positionKnown || switching) return
         val start = EpisodeEnd.credits(segmentsOf(item), state.durationMs)?.startMs ?: return
         if (!EpisodeEnd.reachedByPlayback(previous, position, start, player.playbackParameters.speed)) return
-        creditsMarked = true
-        writes.launch { runCatching { repository.markFinished(item) } }
+        // Finished is written once. The offer is asked each time playback runs into the credits, so one taken back
+        // by a seek can come again.
+        if (!creditsMarked) {
+            creditsMarked = true
+            writes.launch { runCatching { repository.markFinished(item) } }
+        }
         val offer = AfterEndRules.atCredits(
             choice = state.settings.afterVideoEnds,
             sleepsAtEnd = sleepsAtEpisodeEnd(),
@@ -653,7 +664,7 @@ internal class PlayerSession(context: Context) {
             answered = deleteAnswered,
             inQueue = state.queue != null,
         )
-        if (offer) showDeleteOffer()
+        if (offer) showDeleteOffer(raisedAtMs = start)
     }
 
     // ---- After a video ends (owner request of 2026-11-29) ---------------------------------------
@@ -665,17 +676,30 @@ internal class PlayerSession(context: Context) {
         pictureInPicture = on
     }
 
-    private fun showDeleteOffer() {
+    /** [raisedAtMs] is where playback was when the offer came: the start of the credits, or the end of the video. */
+    private fun showDeleteOffer(raisedAtMs: Long) {
         countdown?.cancel()
         state.next = null
         state.nextHint = false
+        deleteOfferAtMs = raisedAtMs
         state.deleteOffer = true
+    }
+
+    /**
+     * A seek went back before the point that raised the offer, so the offer goes, with no answer given. The
+     * next-episode card, the Next button and Skip intro are then free to show again.
+     */
+    private fun withdrawDeleteOffer(positionMs: Long) {
+        if (!state.deleteOffer || !DeleteOffer.withdrawnBySeek(deleteOfferAtMs, positionMs)) return
+        state.deleteOffer = false
+        deleteOfferAtMs = null
     }
 
     /** "Keep": the offer goes, and the end goes on as it always did, with the next-episode card where there is one. */
     fun keepFinished() {
         deleteAnswered = true
         state.deleteOffer = false
+        deleteOfferAtMs = null
         val item = state.item ?: return
         if (player.playbackState == Player.STATE_ENDED) usualEnd(item) else syncPosition()
     }
@@ -687,6 +711,7 @@ internal class PlayerSession(context: Context) {
     fun answerDelete(): Pair<Long, String>? {
         deleteAnswered = true
         state.deleteOffer = false
+        deleteOfferAtMs = null
         countdown?.cancel()
         val item = state.item?.takeIf(AfterEndRules::canOfferDelete) ?: return null
         val id = item.fileRowId ?: return null
@@ -741,7 +766,7 @@ internal class PlayerSession(context: Context) {
             inQueue = state.queue != null,
         )
         when (step) {
-            EndStep.OFFER_DELETE -> showDeleteOffer()
+            EndStep.OFFER_DELETE -> showDeleteOffer(raisedAtMs = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: state.durationMs)
             EndStep.PLAY_NEXT -> playNext()
             EndStep.USUAL -> usualEnd(item)
             EndStep.REPEAT -> {
@@ -986,6 +1011,7 @@ internal class PlayerSession(context: Context) {
         player.seekTo(target)
         state.positionMs = target
         lastTickMs = null
+        withdrawDeleteOffer(target)
         state.item?.let { updateSegment(it, target) }
         return true
     }
