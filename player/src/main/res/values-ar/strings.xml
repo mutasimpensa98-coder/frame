@@ -240,4 +240,40 @@
     <string name="player_delete_offer">انتهى الفيديو. هل تحذف هذا الملف؟</string>
     <string name="player_delete_offer_keep">إبقاء</string>
     <string name="player_delete_offer_delete">حذف…</string>
+
+    <!-- Playlists, shuffle and repeat (owner request of 2026-11-29) -->
+    <string name="player_queue">التالي في القائمة</string>
+    <string name="player_queue_next">الفيديو التالي</string>
+    <string name="player_queue_previous">الفيديو السابق</string>
+    <string name="player_queue_place">%1$d من %2$d</string>
+    <string name="player_queue_gone">الملف غير موجود</string>
+    <plurals name="player_queue_more">
+        <item quantity="zero">لا فيديوهات أخرى</item>
+        <item quantity="one">وفيديو واحد آخر</item>
+        <item quantity="two">وفيديوان آخران</item>
+        <item quantity="few">و%d فيديوهات أخرى</item>
+        <item quantity="many">و%d فيديو آخر</item>
+        <item quantity="other">و%d فيديو آخر</item>
+    </plurals>
+    <string name="player_up_next">التالي</string>
+    <plurals name="player_up_next_in">
+        <item quantity="zero">التالي الآن</item>
+        <item quantity="one">التالي بعد ثانية</item>
+        <item quantity="two">التالي بعد ثانيتين</item>
+        <item quantity="few">التالي بعد %d ثوانٍ</item>
+        <item quantity="many">التالي بعد %d ثانية</item>
+        <item quantity="other">التالي بعد %d ثانية</item>
+    </plurals>
+    <string name="player_repeat">التكرار</string>
+    <string name="player_repeat_off">متوقف</string>
+    <string name="player_repeat_all">القائمة كلها</string>
+    <string name="player_repeat_one">هذا الفيديو</string>
+    <string name="player_repeat_now_off">التكرار متوقف</string>
+    <string name="player_repeat_now_all">تكرار القائمة كلها</string>
+    <string name="player_repeat_now_one">تكرار هذا الفيديو</string>
+    <string name="player_shuffle">تشغيل عشوائي</string>
+    <string name="player_shuffle_on">مفعّل</string>
+    <string name="player_shuffle_off">متوقف</string>
+    <string name="player_shuffle_now_on">التشغيل العشوائي مفعّل</string>
+    <string name="player_shuffle_now_off">التشغيل العشوائي متوقف</string>
 </resources>

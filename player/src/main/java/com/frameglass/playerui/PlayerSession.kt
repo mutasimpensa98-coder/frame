@@ -36,8 +36,11 @@ import com.frameglass.data.api.equaliserChoice
 import com.frameglass.data.api.withEqualiser
 import com.frameglass.data.api.AutoSubtitleOutcome
 import com.frameglass.data.api.DeletedFiles
+import com.frameglass.data.api.PlayQueue
 import com.frameglass.data.api.PlayRef
 import com.frameglass.data.api.PlaybackItem
+import com.frameglass.data.api.QueueRules
+import com.frameglass.data.api.RepeatMode
 import com.frameglass.data.api.SegmentKind
 import com.frameglass.data.api.SidecarSubtitle
 import com.frameglass.data.api.SkipSegment
@@ -85,6 +88,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import kotlin.random.Random
 
 /** Facts for the info panel (F-T5, F-P20). Read once a second while the panel is open. */
 internal data class StreamFacts(
@@ -203,6 +207,9 @@ internal class PlayerSession(context: Context) {
     /** The equaliser request last sent, so a change to another setting does not set the bands again. */
     private var equaliserSent: EqualiserRequest? = null
     private var equaliserSentOnce = false
+
+    /** The queue last moved backwards, so a video found gone on the way is skipped in that direction. */
+    private var queueBackwards = false
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -327,13 +334,46 @@ internal class PlayerSession(context: Context) {
 
     // ---- Opening -------------------------------------------------------------------------------
 
-    /** False when [ref] is what is open already, which then just plays on with no new load. */
-    fun open(ref: PlayRef): Boolean {
+    private fun playsNow(ref: PlayRef): Boolean {
         val alreadyOpen = state.item?.ref == ref && state.failure == null && player.currentMediaItem != null
-        if (alreadyOpen && player.playbackState != Player.STATE_ENDED) {
+        return alreadyOpen && player.playbackState != Player.STATE_ENDED
+    }
+
+    /**
+     * False when [ref] is what is open already, which then just plays on with no new load. A pick from outside the
+     * queue that plays ends that queue; a pick of a video the queue holds moves the queue to it.
+     */
+    fun open(ref: PlayRef): Boolean {
+        if (playsNow(ref)) {
             player.play()
             return false
         }
+        state.queue = state.queue?.let { queue ->
+            QueueRules.placeOf(queue, ref)?.let { QueueRules.movedTo(queue, it) }?.takeIf { it.current.ref == ref }
+        }
+        queueBackwards = false
+        load(ref)
+        return true
+    }
+
+    /**
+     * "Play" and "Shuffle" of a list (owner request of 2026-11-29): [queue] becomes the queue, and the video it
+     * stands on opens. False when that video is what plays already, which then plays on inside the new queue.
+     */
+    fun openQueue(queue: PlayQueue): Boolean {
+        val ref = queue.current.ref
+        state.queue = queue
+        queueBackwards = false
+        if (playsNow(ref)) {
+            onQueueChanged()
+            player.play()
+            return false
+        }
+        load(ref)
+        return true
+    }
+
+    private fun load(ref: PlayRef) {
         savePosition()
         openJob?.cancel()
         countdown?.cancel()
@@ -342,16 +382,17 @@ internal class PlayerSession(context: Context) {
         prepareForNewItem()
         openJob = main.launch {
             val item = runCatching { repository.open(ref) }.getOrNull()
-            if (item == null) {
-                player.stop()
-                switching = false
-                state.item = null
-                state.failure = PlayerFailure(FailureKind.MISSING)
-            } else {
-                start(item)
+            when {
+                item != null -> start(item)
+                skipGone(ref) -> Unit
+                else -> {
+                    player.stop()
+                    switching = false
+                    state.item = null
+                    state.failure = PlayerFailure(FailureKind.MISSING)
+                }
             }
         }
-        return true
     }
 
     /** F-P15: nothing named in the intent, so this picks up what was playing when the app was killed. */
@@ -395,7 +436,7 @@ internal class PlayerSession(context: Context) {
         if (item.isPrivate) setSecure(true)
         watchVault(item)
         prefs = item.prefs
-        state.item = item
+        state.item = withQueueNext(item)
         state.durationMs = item.durationMs
         state.positionMs = item.resumeMs
         state.manualCreditsFromEndMs = item.titleId?.let { localPrefs.getLong(creditsKey(it), 0L) }?.takeIf { it > 0L }
@@ -568,7 +609,7 @@ internal class PlayerSession(context: Context) {
             segments = segments,
             hasNext = item.next != null,
             sleepsAtEnd = sleepsAtEpisodeEnd(),
-            looping = state.abLoop.active,
+            looping = looping(),
             creditsDismissed = creditsDismissed,
         )
         val next = state.next
@@ -600,10 +641,11 @@ internal class PlayerSession(context: Context) {
         val offer = AfterEndRules.atCredits(
             choice = state.settings.afterVideoEnds,
             sleepsAtEnd = sleepsAtEpisodeEnd(),
-            looping = state.abLoop.active,
+            looping = looping(),
             fullWindow = fullWindow(),
             canDelete = AfterEndRules.canOfferDelete(item),
             answered = deleteAnswered,
+            inQueue = state.queue != null,
         )
         if (offer) showDeleteOffer()
     }
@@ -656,6 +698,9 @@ internal class PlayerSession(context: Context) {
 
     private fun autoNext(): Boolean = state.settings.autoPlayNext && !sleepsAtEpisodeEnd()
 
+    /** The owner is not done with this video: the A-B loop runs, or repeat one is on. No next card comes then. */
+    private fun looping(): Boolean = state.abLoop.active || state.repeat == RepeatMode.ONE
+
     /** Writes through [writes] so the save outlives the activity and this session. */
     fun savePosition() {
         val item = state.item ?: return
@@ -686,11 +731,19 @@ internal class PlayerSession(context: Context) {
             fullWindow = fullWindow(),
             canDelete = AfterEndRules.canOfferDelete(item),
             answered = deleteAnswered,
+            repeatOne = state.repeat == RepeatMode.ONE,
+            inQueue = state.queue != null,
         )
         when (step) {
             EndStep.OFFER_DELETE -> showDeleteOffer()
             EndStep.PLAY_NEXT -> playNext()
             EndStep.USUAL -> usualEnd(item)
+            EndStep.REPEAT -> {
+                // The start of the video is no playback into its credits.
+                lastTickMs = null
+                player.seekTo(0)
+                player.play()
+            }
         }
     }
 
@@ -730,7 +783,7 @@ internal class PlayerSession(context: Context) {
         countdown?.cancel()
         state.nextHint = false
         val auto = autoNext() && !nextCancelled
-        state.next = NextCard(item.nextLabel, if (auto) COUNTDOWN_SECONDS else null, fromCredits)
+        state.next = NextCard(item.nextLabel, if (auto) COUNTDOWN_SECONDS else null, fromCredits, fromQueue = state.queue != null)
         if (!auto) return
         countdown = main.launch {
             for (seconds in COUNTDOWN_SECONDS downTo 1) {
@@ -743,11 +796,124 @@ internal class PlayerSession(context: Context) {
 
     fun playNext() {
         val item = state.item ?: return
+        val queue = state.queue
+        if (queue != null) {
+            val place = QueueRules.after(queue, wrap = state.repeat == RepeatMode.ALL) ?: return
+            countdown?.cancel()
+            state.next = null
+            markFinished(item)
+            queueBackwards = false
+            moveQueue(place)
+            return
+        }
         val next = item.next ?: return
         countdown?.cancel()
         state.next = null
         markFinished(item)
         open(next)
+    }
+
+    // ---- Queue, shuffle and repeat (owner request of 2026-11-29) --------------------------------
+
+    private val random: Random = Random.Default
+
+    /**
+     * While a queue plays, what follows a video is the queue's next one, whatever the library would play after it.
+     * The next-video card, the light button and "After a video ends" all read it from the item, so they follow the
+     * queue with no rule of their own.
+     */
+    private fun withQueueNext(item: PlaybackItem): PlaybackItem {
+        val queue = state.queue ?: return item
+        val next = QueueRules.nextItem(queue, state.repeat)
+        return item.copy(next = next?.ref, nextLabel = next?.let { listOfNotNull(it.title, it.detail).joinToString(" • ") })
+    }
+
+    /** Shuffle or repeat changed what follows. A card up for the old next goes, and comes back for the new one. */
+    private fun onQueueChanged() {
+        val item = state.item?.let(::withQueueNext) ?: return
+        state.item = item
+        val atEnd = player.playbackState == Player.STATE_ENDED && state.next != null
+        countdown?.cancel()
+        state.next = null
+        state.nextHint = false
+        if (switching) return
+        if (atEnd) {
+            if (item.next != null && !looping()) showNext(item, fromCredits = false)
+        } else {
+            syncPosition()
+        }
+    }
+
+    private fun moveQueue(place: Int) {
+        val queue = state.queue ?: return
+        val moved = QueueRules.movedTo(queue, place)
+        // A place whose file is gone moves nothing.
+        if (moved.position != place) return
+        state.queue = moved
+        load(moved.current.ref)
+    }
+
+    /**
+     * The queue's video could not be opened: its file went after the queue was made. The queue marks it, so it shows
+     * dimmed and is skipped from now on, and moves on the way it was going. False when nothing else can play, and
+     * the missing video then says so on screen.
+     */
+    private fun skipGone(ref: PlayRef): Boolean {
+        val queue = state.queue?.takeIf { it.current.ref == ref } ?: return false
+        val marked = QueueRules.markedGone(queue, queue.position)
+        state.queue = marked
+        val wrap = state.repeat == RepeatMode.ALL
+        val forward = QueueRules.after(marked, wrap)
+        val place = if (queueBackwards) QueueRules.before(marked, wrap) ?: forward else forward
+        if (place == null) return false
+        moveQueue(place)
+        return true
+    }
+
+    /** The next video of the queue, from the button. Unlike the end of a video, it does not count this one as watched. */
+    fun skipNext(): Boolean {
+        val queue = state.queue ?: return false
+        val place = QueueRules.after(queue, wrap = state.repeat == RepeatMode.ALL) ?: return false
+        queueBackwards = false
+        moveQueue(place)
+        return true
+    }
+
+    /** The start of this video when it is well under way, as every player does, otherwise the video before it. */
+    fun skipPrevious(): Boolean {
+        val queue = state.queue ?: return false
+        val place = QueueRules.before(queue, wrap = state.repeat == RepeatMode.ALL)
+        if (QueueSteps.restarts(player.currentPosition, hasPrevious = place != null)) return seekTo(0)
+        queueBackwards = true
+        moveQueue(place ?: return false)
+        return true
+    }
+
+    /** A tap on a row of "Up next". */
+    fun jumpTo(place: Int) {
+        if (state.queue?.position == place) return
+        queueBackwards = false
+        moveQueue(place)
+    }
+
+    /** Off, all, one. With one video and no queue there is no "all". Returns the new mode. */
+    fun cycleRepeat(): RepeatMode {
+        val next = QueueRules.nextRepeat(state.repeat, hasQueue = state.queue != null)
+        state.repeat = next
+        onQueueChanged()
+        return next
+    }
+
+    /**
+     * Shuffle on: the video that plays stays, and the rest follow in an order fixed from now. Off: the list order
+     * again, from the video that plays. Returns whether shuffle is on now; false with no queue.
+     */
+    fun toggleShuffle(): Boolean {
+        val queue = state.queue ?: return false
+        val next = if (queue.shuffled) QueueRules.unshuffled(queue) else QueueRules.shuffled(queue, random)
+        state.queue = next
+        onQueueChanged()
+        return next.shuffled
     }
 
     /** Stops the countdown. At the true end there is nothing left to show, so the player closes. */
@@ -1798,6 +1964,9 @@ internal class PlayerSession(context: Context) {
         state.item = null
         state.isPlaying = false
         state.finished = false
+        // The queue and repeat belong to this run of the player: the next video opened starts as one video, played once.
+        state.queue = null
+        state.repeat = RepeatMode.OFF
         resumeOnShow = false
         // No call to the window: it keeps its flag until it closes, with the last frame still on the surface.
         secure = false

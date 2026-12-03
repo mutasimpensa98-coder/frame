@@ -61,6 +61,9 @@ internal enum class EndStep {
 
     /** «اقترح حذف الملف»: the card that asks whether to delete the file. */
     OFFER_DELETE,
+
+    /** Repeat one (owner request of 2026-11-29): the same video again from its start. */
+    REPEAT,
 }
 
 /**
@@ -78,8 +81,10 @@ internal object AfterEndRules {
 
     /**
      * The step at the true end. The sleep timer set to the end of the episode wins over every choice, as it always
-     * did. The offer needs the full window on screen: behind the screen or in the pop-up nobody could answer it, so
-     * the usual end follows.
+     * did, and then repeat one, which the owner turned on for this very video. The offer needs the full window on
+     * screen: behind the screen or in the pop-up nobody could answer it, so the usual end follows. While a queue
+     * plays ([inQueue]) the offer never opens: a list is played to be played again, and a card after every video of
+     * it would stand in its way. [hasNext] is then the queue's next video.
      */
     fun atEnd(
         choice: AfterVideoEnds,
@@ -88,17 +93,20 @@ internal object AfterEndRules {
         fullWindow: Boolean,
         canDelete: Boolean,
         answered: Boolean,
+        repeatOne: Boolean = false,
+        inQueue: Boolean = false,
     ): EndStep = when {
         sleepsAtEnd -> EndStep.USUAL
-        choice == AfterVideoEnds.OFFER_DELETE && fullWindow && canDelete && !answered -> EndStep.OFFER_DELETE
+        repeatOne -> EndStep.REPEAT
+        choice == AfterVideoEnds.OFFER_DELETE && !inQueue && fullWindow && canDelete && !answered -> EndStep.OFFER_DELETE
         choice == AfterVideoEnds.PLAY_NEXT && hasNext -> EndStep.PLAY_NEXT
         else -> EndStep.USUAL
     }
 
     /**
      * Whether the offer opens as playback runs into the credits. It takes the corner the next-episode card uses, and
-     * the card comes after "Keep", with its countdown as before. A sleep timer for the end of the episode or a loop
-     * means the owner is not done with it, so nothing opens then.
+     * the card comes after "Keep", with its countdown as before. A sleep timer for the end of the episode or a loop,
+     * the A-B one or repeat one, means the owner is not done with it, so nothing opens then. Nor while a queue plays.
      */
     fun atCredits(
         choice: AfterVideoEnds,
@@ -107,7 +115,9 @@ internal object AfterEndRules {
         fullWindow: Boolean,
         canDelete: Boolean,
         answered: Boolean,
-    ): Boolean = choice == AfterVideoEnds.OFFER_DELETE && !sleepsAtEnd && !looping && fullWindow && canDelete && !answered
+        inQueue: Boolean = false,
+    ): Boolean =
+        choice == AfterVideoEnds.OFFER_DELETE && !inQueue && !sleepsAtEnd && !looping && fullWindow && canDelete && !answered
 }
 
 /**
@@ -128,4 +138,16 @@ internal object HdrHeadroom {
         overlayShown -> WITH_CONTROLS
         else -> NO_LIMIT
     }
+}
+
+/**
+ * The previous button of a queue (owner request of 2026-11-29). Well into a video it goes back to the video's own
+ * start, as every player does, and only near the start does it leave for the video before.
+ */
+internal object QueueSteps {
+    /** Past this, "previous" restarts the video that plays. */
+    const val RESTART_AFTER_MS = 5_000L
+
+    /** True when "previous" should restart the current video: it is well under way, or nothing comes before it. */
+    fun restarts(positionMs: Long, hasPrevious: Boolean): Boolean = !hasPrevious || positionMs > RESTART_AFTER_MS
 }

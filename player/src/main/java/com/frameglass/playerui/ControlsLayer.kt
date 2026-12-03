@@ -46,7 +46,14 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Forward10
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Loop
+import androidx.compose.material.icons.rounded.RepeatOn
+import androidx.compose.material.icons.rounded.RepeatOneOn
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.ShuffleOn
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Pause
@@ -99,6 +106,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import com.frameglass.data.api.PlayerButton
+import com.frameglass.data.api.RepeatMode
 import com.frameglass.data.api.SegmentKind
 import com.frameglass.data.api.playerButtonRow
 import com.frameglass.glass.FrameColors
@@ -157,6 +165,11 @@ private val PlayButtonSize = 72.dp
 private val SkipIconSize = 32.dp
 private val PlayIconSize = 40.dp
 private val TransportGap = FrameSpacing.S48
+
+/** The previous and next buttons of a queue, smaller than the seek buttons they stand outside of. */
+private val QueueButtonSize = 48.dp
+private val QueueIconSize = 28.dp
+private val MinTransportGap = FrameSpacing.S8
 private val PreviewWidth = 200.dp
 private val PreviewHeight = 112.dp
 private val PreviewShape = RoundedCornerShape(12.dp)
@@ -369,23 +382,48 @@ private fun Chrome(session: PlayerSession, ui: PlayerUiState, actions: PlayerAct
 @Composable
 private fun Transport(session: PlayerSession, ui: PlayerUiState, modifier: Modifier) {
     val playing = session.state.playWhenReady
+    // While a queue plays, previous and next stand outside the seek buttons (owner request of 2026-11-29).
+    val inQueue = session.state.queue != null
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Row(modifier, horizontalArrangement = Arrangement.spacedBy(TransportGap), verticalAlignment = Alignment.CenterVertically) {
-            TransportButton(Icons.Rounded.Replay10, R.string.player_back_10, SkipButtonSize, SkipIconSize) {
-                session.seekBy(-SEEK_BUTTON_MS)
+        BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            // Five buttons do not fit an upright phone at the usual gap, so the gap gives way before a button does.
+            val buttons = SkipButtonSize * 2 + PlayButtonSize + if (inQueue) QueueButtonSize * 2 else 0.dp
+            val gaps = if (inQueue) 4 else 2
+            val gap = ((maxWidth - buttons) / gaps).coerceIn(MinTransportGap, TransportGap)
+            TransportRow(session, ui, playing, inQueue, gap)
+        }
+    }
+}
+
+@Composable
+private fun TransportRow(session: PlayerSession, ui: PlayerUiState, playing: Boolean, inQueue: Boolean, gap: Dp) {
+    Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+        if (inQueue) {
+            TransportButton(Icons.Rounded.SkipPrevious, R.string.player_queue_previous, QueueButtonSize, QueueIconSize) {
+                session.skipPrevious()
                 ui.touch()
             }
-            TransportButton(
-                if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                if (playing) R.string.player_pause else R.string.player_play,
-                PlayButtonSize,
-                PlayIconSize,
-            ) {
-                session.togglePlay()
-                ui.touch()
-            }
-            TransportButton(Icons.Rounded.Forward10, R.string.player_forward_10, SkipButtonSize, SkipIconSize) {
-                session.seekBy(SEEK_BUTTON_MS)
+        }
+        TransportButton(Icons.Rounded.Replay10, R.string.player_back_10, SkipButtonSize, SkipIconSize) {
+            session.seekBy(-SEEK_BUTTON_MS)
+            ui.touch()
+        }
+        TransportButton(
+            if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            if (playing) R.string.player_pause else R.string.player_play,
+            PlayButtonSize,
+            PlayIconSize,
+        ) {
+            session.togglePlay()
+            ui.touch()
+        }
+        TransportButton(Icons.Rounded.Forward10, R.string.player_forward_10, SkipButtonSize, SkipIconSize) {
+            session.seekBy(SEEK_BUTTON_MS)
+            ui.touch()
+        }
+        if (inQueue) {
+            TransportButton(Icons.Rounded.SkipNext, R.string.player_queue_next, QueueButtonSize, QueueIconSize) {
+                session.skipNext()
                 ui.touch()
             }
         }
@@ -460,7 +498,7 @@ private fun IconRow(session: PlayerSession, ui: PlayerUiState, actions: PlayerAc
     GlassSurface(GlassKind.Control, FrameShapes.Chip, modifier = modifier.blurRegion(ui, "icons"), blur = false) {
         Row(Modifier.padding(horizontal = FrameSpacing.S4)) {
             buttons.forEach { button ->
-                RowIcon(button.icon, button.label) { runButton(button, ui, actions) }
+                RowIcon(button.iconFor(state), button.label) { runButton(button, session, ui, actions) }
             }
             RowIcon(Icons.Rounded.MoreHoriz, R.string.player_more) { ui.openSheet(PlayerSheet.MORE) }
         }
@@ -478,7 +516,22 @@ internal val PlayerButton.icon: ImageVector
         PlayerButton.SLEEP -> Icons.Rounded.Bedtime
         PlayerButton.AB_LOOP -> Icons.Rounded.Repeat
         PlayerButton.ROTATE -> Icons.Rounded.ScreenRotation
+        // A-B repeat holds the plain repeat arrows, so repeat takes the loop while it is off.
+        PlayerButton.REPEAT -> Icons.Rounded.Loop
+        PlayerButton.SHUFFLE -> Icons.Rounded.Shuffle
+        PlayerButton.QUEUE -> Icons.AutoMirrored.Rounded.PlaylistPlay
     }
+
+/** The icon as the player draws it: repeat and shuffle show whether they are on. */
+internal fun PlayerButton.iconFor(state: PlayerState): ImageVector = when (this) {
+    PlayerButton.REPEAT -> when (state.repeat) {
+        RepeatMode.OFF -> icon
+        RepeatMode.ALL -> Icons.Rounded.RepeatOn
+        RepeatMode.ONE -> Icons.Rounded.RepeatOneOn
+    }
+    PlayerButton.SHUFFLE -> if (state.queue?.shuffled == true) Icons.Rounded.ShuffleOn else icon
+    else -> icon
+}
 
 internal val PlayerButton.label: Int
     @StringRes get() = when (this) {
@@ -491,21 +544,40 @@ internal val PlayerButton.label: Int
         PlayerButton.SLEEP -> R.string.player_sleep_timer
         PlayerButton.AB_LOOP -> R.string.player_ab_loop
         PlayerButton.ROTATE -> R.string.player_rotate
+        PlayerButton.REPEAT -> R.string.player_repeat
+        PlayerButton.SHUFFLE -> R.string.player_shuffle
+        PlayerButton.QUEUE -> R.string.player_queue
     }
 
-/** Episodes need a series, and a screenshot of a private file is never taken, so those buttons wait for them. */
+/**
+ * Episodes need a series, and a screenshot of a private file is never taken, so those buttons wait for them.
+ * Shuffle and "Up next" need a queue. Repeat does not: repeat one loops any single video.
+ */
 internal fun PlayerButton.availableFor(state: PlayerState): Boolean {
     val item = state.item
     return when (this) {
         PlayerButton.EPISODES -> item?.titleId != null && item.season != null
         PlayerButton.SCREENSHOT -> item?.isPrivate == false
+        PlayerButton.SHUFFLE, PlayerButton.QUEUE -> state.queue != null
         else -> true
     }
 }
 
 /** What a button does, the same from the row and from its row in More. */
-internal fun runButton(button: PlayerButton, ui: PlayerUiState, actions: PlayerActions) {
+internal fun runButton(button: PlayerButton, session: PlayerSession, ui: PlayerUiState, actions: PlayerActions) {
     when (button) {
+        PlayerButton.QUEUE -> ui.openSheet(PlayerSheet.QUEUE)
+        // From the row the new mode is said over the video. In More its own row says it, and the sheet stays open.
+        PlayerButton.REPEAT -> {
+            val mode = session.cycleRepeat()
+            if (ui.sheet == null) ui.feedback = Feedback.Repeat(mode)
+            ui.touch()
+        }
+        PlayerButton.SHUFFLE -> {
+            val on = session.toggleShuffle()
+            if (ui.sheet == null) ui.feedback = Feedback.Shuffle(on)
+            ui.touch()
+        }
         PlayerButton.SUBTITLES -> ui.openSheet(PlayerSheet.SUBTITLES)
         PlayerButton.AUDIO -> ui.openSheet(PlayerSheet.AUDIO)
         PlayerButton.SPEED -> ui.openSheet(PlayerSheet.SPEED)
@@ -757,6 +829,11 @@ private fun FeedbackLayer(state: PlayerState, ui: PlayerUiState) {
                 is Feedback.Volume -> VolumeMark(feedback.level, Modifier.align(Alignment.CenterEnd))
                 is Feedback.Zoom -> Chip(stringResource(R.string.player_times, formatSpeed(feedback.zoom)), Modifier.align(Alignment.TopCenter))
                 is Feedback.Message -> Chip(feedback.text, Modifier.align(Alignment.TopCenter), if (feedback.longer) LongFeedbackLines else 1)
+                is Feedback.Repeat -> Chip(stringResource(feedback.mode.message), Modifier.align(Alignment.TopCenter))
+                is Feedback.Shuffle -> Chip(
+                    stringResource(if (feedback.on) R.string.player_shuffle_now_on else R.string.player_shuffle_now_off),
+                    Modifier.align(Alignment.TopCenter),
+                )
                 null -> Unit
             }
             if (state.heldSpeed) {
@@ -767,6 +844,22 @@ private fun FeedbackLayer(state: PlayerState, ui: PlayerUiState) {
 }
 
 private const val HELD_SPEED = 2f
+
+/** What the chip says when the repeat button lands on a mode. */
+private val RepeatMode.message: Int
+    @StringRes get() = when (this) {
+        RepeatMode.OFF -> R.string.player_repeat_now_off
+        RepeatMode.ALL -> R.string.player_repeat_now_all
+        RepeatMode.ONE -> R.string.player_repeat_now_one
+    }
+
+/** The mode as the rows of More and "Up next" name it. */
+internal val RepeatMode.label: Int
+    @StringRes get() = when (this) {
+        RepeatMode.OFF -> R.string.player_repeat_off
+        RepeatMode.ALL -> R.string.player_repeat_all
+        RepeatMode.ONE -> R.string.player_repeat_one
+    }
 
 private fun sideOf(forward: Boolean): Alignment = if (forward) Alignment.CenterEnd else Alignment.CenterStart
 
@@ -913,7 +1006,8 @@ private fun SkipAndNext(session: PlayerSession, ui: PlayerUiState, actions: Play
             // No credits data: a light button in the last minute, which never counts down.
             AnimatedVisibility(visible = next == null && !state.deleteOffer && skipLabel == null && state.nextHint, enter = fadeIn(), exit = fadeOut()) {
                 OutlinePill(
-                    text = stringResource(R.string.player_next_light),
+                    // In a queue what follows is not always an episode.
+                    text = stringResource(if (state.queue != null) R.string.player_queue_next else R.string.player_next_light),
                     onClick = session::playNext,
                     icon = Icons.Rounded.SkipNext,
                 )
@@ -963,10 +1057,12 @@ private fun NextEpisodeCard(session: PlayerSession, card: NextCard) {
         ) {
             val seconds = card.seconds
             Text(
-                text = if (seconds != null) {
-                    pluralStringResource(R.plurals.player_next_in, seconds, seconds)
-                } else {
-                    stringResource(R.string.player_next_episode)
+                // A queue's next video is not always an episode, so its card says "Up next".
+                text = when {
+                    seconds != null && card.fromQueue -> pluralStringResource(R.plurals.player_up_next_in, seconds, seconds)
+                    seconds != null -> pluralStringResource(R.plurals.player_next_in, seconds, seconds)
+                    card.fromQueue -> stringResource(R.string.player_up_next)
+                    else -> stringResource(R.string.player_next_episode)
                 },
                 style = FrameType.Label,
                 color = FrameColors.OnMedia,

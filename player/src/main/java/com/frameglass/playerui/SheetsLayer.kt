@@ -69,6 +69,7 @@ import androidx.media3.common.C
 import com.frameglass.data.api.EqualiserChoice
 import com.frameglass.data.api.PlayerButton
 import com.frameglass.data.api.PlayerButtons
+import com.frameglass.data.api.QueueRules
 import com.frameglass.data.api.SubtitleResult
 import com.frameglass.data.api.equaliserChoice
 import com.frameglass.data.api.frameServices
@@ -157,6 +158,7 @@ internal fun SheetsLayer(session: PlayerSession, ui: PlayerUiState, actions: Pla
             PlayerSheet.SLEEP -> SleepSheet(session, ui)
             PlayerSheet.AB_LOOP -> AbLoopSheet(session, ui)
             PlayerSheet.INTRO -> IntroSheet(session, ui)
+            PlayerSheet.QUEUE -> QueueSheet(session, ui)
             null -> Unit
         }
     }
@@ -831,9 +833,15 @@ private fun MoreSheet(session: PlayerSession, ui: PlayerUiState, actions: Player
     PlayerButtons.inMore(state.settings.playerButtons).filter { it.availableFor(state) }.forEach { button ->
         GlassRow(
             text = stringResource(button.label),
-            supporting = stringResource(state.aspectMode.label).takeIf { button == PlayerButton.FIT },
-            icon = button.icon,
-            onClick = { runButton(button, ui, actions) },
+            supporting = when (button) {
+                PlayerButton.FIT -> stringResource(state.aspectMode.label)
+                PlayerButton.REPEAT -> stringResource(state.repeat.label)
+                PlayerButton.SHUFFLE -> shuffleSummary(state)
+                PlayerButton.QUEUE -> queueSummary(state)
+                else -> null
+            },
+            icon = button.iconFor(state),
+            onClick = { runButton(button, session, ui, actions) },
         )
     }
     GlassRow(
@@ -891,6 +899,60 @@ private fun MoreSheet(session: PlayerSession, ui: PlayerUiState, actions: Player
         icon = Icons.Rounded.CheckCircle,
         onClick = { session.setWatched(!state.markedWatched) },
     )
+}
+
+@Composable
+private fun shuffleSummary(state: PlayerState): String =
+    stringResource(if (state.queue?.shuffled == true) R.string.player_shuffle_on else R.string.player_shuffle_off)
+
+/** "3 of 12": where the queue stands. */
+@Composable
+private fun queueSummary(state: PlayerState): String? = state.queue?.let { queue ->
+    bidiIsolate(stringResource(R.string.player_queue_place, queue.position + 1, queue.size))
+}
+
+/**
+ * "Up next" (owner request of 2026-11-29): shuffle and repeat on top, then the queue in the order it plays, the
+ * video that plays marked. A tap on a row jumps to it. A video whose file is gone stays in its place, dimmed, and
+ * cannot be picked. A long queue lists the stretch around the video that plays, and says how many more follow.
+ */
+@Composable
+private fun QueueSheet(session: PlayerSession, ui: PlayerUiState) {
+    val state = session.state
+    val queue = state.queue
+    if (queue != null) {
+        GlassRow(
+            text = stringResource(R.string.player_shuffle),
+            supporting = shuffleSummary(state),
+            icon = PlayerButton.SHUFFLE.iconFor(state),
+            onClick = { session.toggleShuffle() },
+        )
+    }
+    GlassRow(
+        text = stringResource(R.string.player_repeat),
+        supporting = stringResource(state.repeat.label),
+        icon = PlayerButton.REPEAT.iconFor(state),
+        onClick = { session.cycleRepeat() },
+    )
+    if (queue == null) return
+    val shown = QueueRules.window(queue.size, queue.position)
+    for (place in shown) {
+        val item = queue.at(place) ?: continue
+        GlassRow(
+            text = item.title,
+            supporting = if (item.available) item.detail else stringResource(R.string.player_queue_gone),
+            selected = place == queue.position,
+            modifier = if (item.available) Modifier else Modifier.alpha(DIMMED),
+            onClick = {
+                if (item.available) {
+                    session.jumpTo(place)
+                    ui.closeSheet()
+                }
+            },
+        )
+    }
+    val more = queue.size - 1 - shown.last
+    if (more > 0) Note(pluralStringResource(R.plurals.player_queue_more, more, more))
 }
 
 @Composable

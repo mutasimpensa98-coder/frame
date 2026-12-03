@@ -278,7 +278,9 @@ class PlayerActivity : ComponentActivity(), PlayerActions, PlayerWindow {
         when {
             ref != null -> {
                 keepUriAccess(intent)
-                val loading = session.open(ref)
+                // "Play" or "Shuffle" of a list: the queue comes with the intent, once.
+                val queue = request.takeQueue()
+                val loading = if (queue != null) session.openQueue(queue) else session.open(ref)
                 if (request.popUp && !restored) askPopUp(loading) else replacePopUp()
             }
             session.state.item == null -> session.openLastSession()
