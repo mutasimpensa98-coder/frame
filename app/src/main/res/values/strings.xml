@@ -676,4 +676,55 @@
         <item>T</item>
         <item>F</item>
     </string-array>
+    <!-- Library plus (owner requests of 2026-11-29). -->
+    <string name="app_my_rating">Your rating</string>
+    <string name="app_my_rating_none">Not rated yet</string>
+    <string name="app_my_rating_value">%1$s out of 10</string>
+    <string name="app_my_rating_mark">★ %1$s</string>
+    <string name="app_my_rating_chip">★ %1$s · Yours</string>
+    <string name="app_my_rating_clear">Clear your rating</string>
+    <string name="app_sort_my_rating">Your rating</string>
+    <string name="app_filters">Filters</string>
+    <string name="app_filters_count">Filters · %1$s</string>
+    <string name="app_filters_clear">Clear all filters</string>
+    <string name="app_filters_empty">No title matches these filters.</string>
+    <string name="app_filter_genre">Genre</string>
+    <string name="app_filter_decade">Decade</string>
+    <string name="app_filter_decade_value">%1$ss</string>
+    <string name="app_filter_length">Length</string>
+    <string name="app_filter_length_hint">Films: short under 30 min, long over 2 h. Series: by one episode, short under 30 min, long over 1 h.</string>
+    <string name="app_filter_length_short">Short</string>
+    <string name="app_filter_length_medium">Medium</string>
+    <string name="app_filter_length_long">Long</string>
+    <string name="app_filter_watch">Watching</string>
+    <string name="app_filter_unwatched">Not started</string>
+    <string name="app_filter_in_progress">In progress</string>
+    <string name="app_filter_rating">TMDB or IMDb rating</string>
+    <string name="app_filter_at_least">%1$s and up</string>
+    <string name="app_filter_rated_by_me">Rated by you</string>
+    <string name="app_filter_subtitles">Subtitles</string>
+    <string name="app_filter_subtitles_hint">A subtitle file beside the video or inside it. The app does not know its language.</string>
+    <string name="app_filter_has_subtitles">Has subtitles</string>
+    <string name="app_save_row">Save as a Home row</string>
+    <string name="app_save_row_hint">What Library shows now, with its filters and sort, becomes a row on Home.</string>
+    <string name="app_save_row_name">Row name</string>
+    <string name="app_save_row_action">Save row</string>
+    <string name="app_settings_home_rows">Home rows</string>
+    <string name="app_settings_home_rows_hint">Choose Home's rows and their order</string>
+    <string name="app_home_rows_section">Rows under the big picture</string>
+    <string name="app_home_rows_note">Drag a row by its handle to change its place. The big picture always stays on top. A row with nothing to show stays hidden.</string>
+    <string name="app_home_rows_auto">Let Home choose</string>
+    <string name="app_home_rows_auto_hint">Home picks up to three rows by itself, as before. Your saved rows stay.</string>
+    <string name="app_home_rows_auto_on">Home picks its rows by itself until you change one here.</string>
+    <string name="app_home_row_continue_hint">Titles you started</string>
+    <string name="app_home_row_watchlist_hint">Titles on your watchlist that you have not started</string>
+    <string name="app_home_row_top_rated_hint">The best TMDB or IMDb ratings</string>
+    <string name="app_home_row_genre">Most common genre</string>
+    <string name="app_home_row_genre_hint">The genre most of your titles share</string>
+    <string name="app_home_row_collection">Film collection</string>
+    <string name="app_home_row_collection_hint">The collection with the most films you have</string>
+    <string name="app_home_row_recent_hint">The newest titles</string>
+    <string name="app_home_row_videos_hint">Your own and social videos</string>
+    <string name="app_home_row_saved_hint">Saved from Library</string>
+    <string name="app_home_row_delete">Delete this row</string>
 </resources>

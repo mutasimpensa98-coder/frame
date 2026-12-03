@@ -1,12 +1,15 @@
 package com.frameglass.player.library
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AddToQueue
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Settings
@@ -18,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -28,6 +32,10 @@ import com.frameglass.data.api.ChipOrder
 import com.frameglass.data.api.FoldersMode
 import com.frameglass.data.api.LibraryFilter
 import com.frameglass.data.api.LibrarySort
+import com.frameglass.data.api.SavedRow
+import com.frameglass.data.api.SavedRows
+import com.frameglass.data.api.TitleFilters
+import com.frameglass.data.api.withSavedRow
 import com.frameglass.data.api.ViewPlace
 import com.frameglass.data.api.ViewSize
 import com.frameglass.data.api.foldersView
@@ -71,6 +79,7 @@ import com.frameglass.player.ui.GridMessage
 import com.frameglass.player.ui.RefreshBox
 import com.frameglass.player.ui.bleed
 import com.frameglass.player.ui.fullLine
+import com.frameglass.player.ui.localNumber
 import com.frameglass.player.ui.navigationInset
 import com.frameglass.player.ui.rememberUiModel
 import com.frameglass.player.ui.statusInset
@@ -82,7 +91,7 @@ import com.frameglass.player.views.titleItems
 private const val SkeletonCount = 9
 private val ListSkeletonHeight = 96.dp
 private val CompactSkeletonHeight = 42.dp
-private val SortOrder = listOf(LibrarySort.RECENT, LibrarySort.NAME, LibrarySort.RATING)
+private val SortOrder = listOf(LibrarySort.RECENT, LibrarySort.NAME, LibrarySort.RATING, LibrarySort.MY_RATING)
 
 /**
  * F-U2 and F-U3: chips, a sort dropdown and a 3-column grid, or 2 columns of 16:9 frames for Videos. Since
@@ -104,8 +113,11 @@ internal fun LibraryScreen(asPage: Boolean = false) {
     val root by model.foldersRoot.collectAsStateWithLifecycle()
     val folderSort by model.folderSort.collectAsStateWithLifecycle()
     val settings by model.settings.collectAsStateWithLifecycle()
+    val facets by model.filterFacets.collectAsStateWithLifecycle()
     val grid = rememberLazyGridState()
     val tonight = rememberGlassSheetState()
+    val filterSheet = rememberGlassSheetState()
+    val saveSheet = rememberGlassSheetState()
     val search = rememberSearchMode()
     val searched = rememberSearch({ search.asked }, library::search)
     val chipOrder = settings?.libraryChips
@@ -170,7 +182,10 @@ internal fun LibraryScreen(asPage: Boolean = false) {
         stringResource(R.string.app_sort_recent),
         stringResource(R.string.app_sort_name),
         stringResource(R.string.app_sort_rating),
+        stringResource(R.string.app_sort_my_rating),
     )
+    val refine = query.filters
+    val suggestedName = savedRowName(labels.getOrNull(filters.indexOf(filter)), refine)
     val folderSortLabels = folderSortLabels()
     val flatFolders = settings?.foldersView != FoldersMode.TREE
     val top = statusInset() + FrameSizes.TopBarHeight
@@ -204,7 +219,7 @@ internal fun LibraryScreen(asPage: Boolean = false) {
                     actions = {
                         SearchAction(search, stringResource(R.string.app_library_search))
                         ViewButton(viewPlace)
-                        LibraryMenu(tonight)
+                        LibraryMenu(tonight, saveRow = if (folders || filter == null) null else saveSheet)
                         if (!asPage) AddFolderButton()
                     },
                 )
@@ -239,11 +254,19 @@ internal fun LibraryScreen(asPage: Boolean = false) {
                     }
                     if (!folders) {
                         fullLine("sort") {
-                            SortDropdown(
-                                options = sortLabels,
-                                selectedIndex = SortOrder.indexOf(query.sort),
-                                onSelect = { index -> model.changeQuery { it.copy(sort = SortOrder[index]) } },
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                SortDropdown(
+                                    options = sortLabels,
+                                    selectedIndex = SortOrder.indexOf(query.sort),
+                                    onSelect = { index -> model.changeQuery { it.copy(sort = SortOrder[index]) } },
+                                )
+                                Spacer(Modifier.weight(1f))
+                                FilterButton(
+                                    active = refine.activeCount,
+                                    onClick = filterSheet::open,
+                                    modifier = Modifier.glassSheetOrigin(filterSheet),
+                                )
+                            }
                         }
                     }
                     when {
@@ -273,6 +296,7 @@ internal fun LibraryScreen(asPage: Boolean = false) {
                                 GridMessage(
                                     stringResource(
                                         when {
+                                            !refine.isEmpty -> R.string.app_filters_empty
                                             filter == LibraryFilter.FAVORITES -> R.string.app_favorites_empty
                                             filter == LibraryFilter.WATCHLIST -> R.string.app_watchlist_empty
                                             filter == LibraryFilter.ALL && cinema -> R.string.app_cinema_library_empty
@@ -289,6 +313,23 @@ internal fun LibraryScreen(asPage: Boolean = false) {
         }
     }
     TonightSheet(tonight)
+    LibraryFilterSheet(filterSheet, refine, facets) { changed -> model.changeQuery { it.copy(filters = changed) } }
+    SaveRowSheet(saveSheet, suggestedName) { name ->
+        saveSheet.close()
+        val shown = filter ?: return@SaveRowSheet
+        val sort = query.sort
+        model.updateSettings { s ->
+            val id = SavedRows.newId(s.savedRows.orEmpty(), System.currentTimeMillis())
+            s.withSavedRow(SavedRow(id, name, shown, sort, refine))
+        }
+    }
+}
+
+/** A name for a saved row: the chip, then the genres and the decade picked, which say the most in few words. */
+@Composable
+private fun savedRowName(chip: String?, filters: TitleFilters): String {
+    val decade = filters.decade?.let { stringResource(R.string.app_filter_decade_value, localNumber(it)) }
+    return listOfNotNull(chip, *filters.genres.sorted().take(2).toTypedArray(), decade).joinToString(" · ")
 }
 
 /**
@@ -327,7 +368,7 @@ private fun LibraryChips(
 
 /** R13: the random pick lives behind this menu, so the bar keeps its two buttons in view. */
 @Composable
-private fun LibraryMenu(tonight: GlassSheetState) {
+private fun LibraryMenu(tonight: GlassSheetState, saveRow: GlassSheetState?) {
     val navigator = LocalNavigator.current
     // With four buttons the bar has no room for the gear that stands in for a Settings tab, so it is a row here.
     val settingsRow = barExtrasInMenu()
@@ -337,9 +378,20 @@ private fun LibraryMenu(tonight: GlassSheetState) {
             icon = Icons.Rounded.MoreVert,
             contentDescription = stringResource(R.string.app_more),
             onClick = { open = true },
-            modifier = Modifier.glassSheetOrigin(tonight),
+            modifier = Modifier.glassSheetOrigin(tonight).then(if (saveRow != null) Modifier.glassSheetOrigin(saveRow) else Modifier),
         )
         GlassMenu(expanded = open, onDismiss = { open = false }) {
+            // Owner request of 2026-11-29: what Library shows now becomes a row of Home.
+            if (saveRow != null) {
+                GlassRow(
+                    text = stringResource(R.string.app_save_row),
+                    icon = Icons.Rounded.AddToQueue,
+                    onClick = {
+                        open = false
+                        saveRow.open()
+                    },
+                )
+            }
             GlassRow(
                 text = stringResource(R.string.app_tonight),
                 icon = Icons.Rounded.Shuffle,
