@@ -5,10 +5,12 @@ import com.frameglass.data.api.FileVersion
 import com.frameglass.data.api.FolderEntry
 import com.frameglass.data.api.MediaEntry
 import com.frameglass.data.api.MediaEntryKind
+import com.frameglass.data.api.PlaylistSource
 import com.frameglass.data.api.PlayRef
 import com.frameglass.data.api.TitleCard
 import com.frameglass.data.api.TitleKind
 import com.frameglass.data.api.WatchTarget
+import com.frameglass.player.select.SelectionAction.ADD_TO_PLAYLIST
 import com.frameglass.player.select.SelectionAction.DELETE
 import com.frameglass.player.select.SelectionAction.DELETE_PRIVATE
 import com.frameglass.player.select.SelectionAction.FAVORITE_ADD
@@ -204,7 +206,7 @@ class SelectionRulesTest {
 
     @Test
     fun titlesGetEveryActionInBarOrderWithDeleteLast() {
-        val all = listOf(WATCHLIST_ADD, FAVORITE_ADD, MARK_WATCHED, HIDE, MOVE_TO_PRIVATE, DELETE)
+        val all = listOf(WATCHLIST_ADD, FAVORITE_ADD, MARK_WATCHED, ADD_TO_PLAYLIST, HIDE, MOVE_TO_PRIVATE, DELETE)
         assertEquals(all, offered(SelectionPlace.TITLES, film))
         assertEquals(all, enabled(SelectionPlace.TITLES, film, clip))
     }
@@ -243,9 +245,9 @@ class SelectionRulesTest {
     }
 
     @Test
-    fun foldersOnlyMoveOrDelete() {
-        assertEquals(listOf(MOVE_TO_PRIVATE, DELETE), offered(SelectionPlace.FOLDERS, folder, file))
-        assertEquals(listOf(MOVE_TO_PRIVATE, DELETE), enabled(SelectionPlace.FOLDERS, folder, file))
+    fun foldersGoIntoAPlaylistMoveOrDelete() {
+        assertEquals(listOf(ADD_TO_PLAYLIST, MOVE_TO_PRIVATE, DELETE), offered(SelectionPlace.FOLDERS, folder, file))
+        assertEquals(listOf(ADD_TO_PLAYLIST, MOVE_TO_PRIVATE, DELETE), enabled(SelectionPlace.FOLDERS, folder, file))
         assertTrue(enabled(SelectionPlace.FOLDERS, emptyFolder, lostFile).isEmpty())
     }
 
@@ -256,13 +258,13 @@ class SelectionRulesTest {
 
     @Test
     fun foldersAloneDimTheTitleActions() {
-        assertEquals(listOf(MOVE_TO_PRIVATE, DELETE), enabled(SelectionPlace.TITLES, folder, file))
+        assertEquals(listOf(ADD_TO_PLAYLIST, MOVE_TO_PRIVATE, DELETE), enabled(SelectionPlace.TITLES, folder, file))
     }
 
     @Test
-    fun episodesCanBeMarkedMovedOrDeleted() {
-        assertEquals(listOf(MARK_WATCHED, MOVE_TO_PRIVATE, DELETE), offered(SelectionPlace.EPISODES, episode))
-        assertEquals(listOf(MARK_WATCHED, MOVE_TO_PRIVATE, DELETE), enabled(SelectionPlace.EPISODES, episode))
+    fun episodesCanBeMarkedListedMovedOrDeleted() {
+        assertEquals(listOf(MARK_WATCHED, ADD_TO_PLAYLIST, MOVE_TO_PRIVATE, DELETE), offered(SelectionPlace.EPISODES, episode))
+        assertEquals(listOf(MARK_WATCHED, ADD_TO_PLAYLIST, MOVE_TO_PRIVATE, DELETE), enabled(SelectionPlace.EPISODES, episode))
         val lost = episode.copy(onStorage = false)
         assertEquals(listOf(MARK_WATCHED), enabled(SelectionPlace.EPISODES, lost))
     }
@@ -313,10 +315,11 @@ class SelectionRulesTest {
     // How the bar is laid out.
 
     @Test
-    fun sixActionsKeepDeleteAtTheEndAndPutTheRestBehindMore() {
+    fun sevenActionsKeepDeleteAtTheEndAndPutTheRestBehindMore() {
         val layout = SelectionRules.bar(SelectionRules.actions(SelectionPlace.TITLES, listOf(film)))
+        // The three buttons the bar always showed stay where they were; the playlist joins the rows of More.
         assertEquals(listOf(WATCHLIST_ADD, FAVORITE_ADD, MARK_WATCHED), layout.shown.map { it.action })
-        assertEquals(listOf(HIDE, MOVE_TO_PRIVATE), layout.overflow.map { it.action })
+        assertEquals(listOf(ADD_TO_PLAYLIST, HIDE, MOVE_TO_PRIVATE), layout.overflow.map { it.action })
         assertEquals(listOf(DELETE), layout.pinned.map { it.action })
         // Three in the row, More and Delete: five places.
         assertEquals(SelectionRules.BAR_SLOTS, layout.shown.size + 1 + layout.pinned.size)
@@ -325,9 +328,14 @@ class SelectionRulesTest {
     @Test
     fun aShortBarShowsEverything() {
         val episodes = SelectionRules.bar(SelectionRules.actions(SelectionPlace.EPISODES, listOf(episode)))
-        assertEquals(listOf(MARK_WATCHED, MOVE_TO_PRIVATE), episodes.shown.map { it.action })
+        assertEquals(listOf(MARK_WATCHED, ADD_TO_PLAYLIST, MOVE_TO_PRIVATE), episodes.shown.map { it.action })
         assertTrue(episodes.overflow.isEmpty())
         assertEquals(listOf(DELETE), episodes.pinned.map { it.action })
+
+        // In Folders the playlist is the first button of the bar.
+        val folders = SelectionRules.bar(SelectionRules.actions(SelectionPlace.FOLDERS, listOf(folder)))
+        assertEquals(listOf(ADD_TO_PLAYLIST, MOVE_TO_PRIVATE), folders.shown.map { it.action })
+        assertTrue(folders.overflow.isEmpty())
 
         val private = SelectionRules.bar(SelectionRules.actions(SelectionPlace.PRIVATE, listOf(secret)))
         assertEquals(listOf(MOVE_OUT), private.shown.map { it.action })
@@ -337,12 +345,12 @@ class SelectionRulesTest {
     @Test
     fun aBarThatJustFitsNeedsNoMore() {
         val actions = SelectionRules.actions(SelectionPlace.TITLES, listOf(film))
-        val wide = SelectionRules.bar(actions, slots = 6)
-        assertEquals(5, wide.shown.size)
+        val wide = SelectionRules.bar(actions, slots = 7)
+        assertEquals(6, wide.shown.size)
         assertTrue(wide.overflow.isEmpty())
         val narrow = SelectionRules.bar(actions, slots = 3)
         assertEquals(listOf(WATCHLIST_ADD), narrow.shown.map { it.action })
-        assertEquals(4, narrow.overflow.size)
+        assertEquals(5, narrow.overflow.size)
         assertEquals(listOf(DELETE), narrow.pinned.map { it.action })
     }
 
@@ -354,6 +362,34 @@ class SelectionRulesTest {
     }
 
     // What an action is handed.
+
+    @Test
+    fun aPlaylistTakesEachPickAsWhatItIsInPickOrder() {
+        val sources = SelectionRules.playlistSources(listOf(episode, film, folder, file, film))
+        assertEquals(
+            listOf(
+                PlaylistSource.Playable(episode.playableKey),
+                PlaylistSource.Title(film.id),
+                PlaylistSource.Folder(folder.path, folder.direct),
+                PlaylistSource.File(file.fileRowId),
+            ),
+            sources,
+        )
+    }
+
+    @Test
+    fun aPlaylistTakesNothingOffStorageAndNothingPrivate() {
+        assertTrue(SelectionRules.playlistSources(listOf(gone, lostFile, emptyFolder, secret, episode.copy(onStorage = false))).isEmpty())
+        assertEquals(listOf(ADD_TO_PLAYLIST), enabled(SelectionPlace.TITLES, file).filter { it == ADD_TO_PLAYLIST })
+        assertFalse(ADD_TO_PLAYLIST in enabled(SelectionPlace.TITLES, gone))
+        assertFalse(ADD_TO_PLAYLIST in offered(SelectionPlace.PRIVATE, secret))
+    }
+
+    @Test
+    fun aRowOfTheFlatListGoesIntoAPlaylistAsItsOwnVideos() {
+        val row = SelectItem.Folder("/storage/emulated/0/Clips", "Clips", onStorage = true, direct = true)
+        assertEquals(listOf(PlaylistSource.Folder("/storage/emulated/0/Clips", direct = true)), SelectionRules.playlistSources(listOf(row)))
+    }
 
     @Test
     fun titleActionsTakeTitlesOnlyAndEachOnce() {

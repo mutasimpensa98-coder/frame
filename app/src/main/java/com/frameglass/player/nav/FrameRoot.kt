@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.frameglass.data.api.BarSection
+import com.frameglass.data.api.PlayQueue
 import com.frameglass.data.api.PlayRef
 import com.frameglass.data.api.visibleSections
 import com.frameglass.glass.EffectsLevel
@@ -52,6 +53,9 @@ import com.frameglass.player.media.MediaItemsScreen
 import com.frameglass.player.media.MediaManagerScreen
 import com.frameglass.player.onboarding.OnboardingScreen
 import com.frameglass.player.person.PersonScreen
+import com.frameglass.player.playlists.AddToPlaylistSheet
+import com.frameglass.player.playlists.PlaylistScreen
+import com.frameglass.player.playlists.PlaylistsScreen
 import com.frameglass.player.settings.AboutScreen
 import com.frameglass.player.settings.AppearanceScreen
 import com.frameglass.player.settings.BackupSettingsScreen
@@ -124,6 +128,15 @@ internal class Navigator(
     fun playInPopUp(ref: PlayRef) {
         val fade = ActivityOptions.makeCustomAnimation(context, android.R.anim.fade_in, android.R.anim.fade_out)
         PlayerRoute.playInPopUp(context, ref, fade.toBundle())
+    }
+
+    /**
+     * "Play" and "Shuffle" of a playlist, a folder or Library's list (owner request of 2026-11-29): the same player,
+     * with [queue] to move through. It starts on the video the queue stands on.
+     */
+    fun playQueue(queue: PlayQueue) {
+        val fade = ActivityOptions.makeCustomAnimation(context, android.R.anim.fade_in, android.R.anim.fade_out)
+        context.startActivity(PlayerRoute.queueIntent(context, queue), fade.toBundle())
     }
 }
 
@@ -241,6 +254,8 @@ internal fun FrameRoot(link: Route? = null, onLinkOpened: () -> Unit = {}) {
                             entry<Route.MediaItems> { MediaItemsScreen(it) }
                             entry<Route.PrivateFolder> { PrivateFolderScreen() }
                             entry<Route.Stats> { StatsScreen() }
+                            entry<Route.Playlists> { PlaylistsScreen() }
+                            entry<Route.Playlist> { PlaylistScreen(it.id) }
                             entry<Route.Settings> { route ->
                                 when (route.topic) {
                                     SettingsTopic.APPEARANCE -> AppearanceScreen()
@@ -260,6 +275,7 @@ internal fun FrameRoot(link: Route? = null, onLinkOpened: () -> Unit = {}) {
                 }
                 DeleteSheet()
                 MoveSheet()
+                AddToPlaylistSheet()
                 VaultDeleteSheet()
                 UpdateSheet()
             }

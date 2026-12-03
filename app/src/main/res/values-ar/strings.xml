@@ -901,4 +901,54 @@
     <string name="app_home_row_videos_hint">مقاطعك الشخصية ومقاطع التواصل</string>
     <string name="app_home_row_saved_hint">محفوظ من المكتبة</string>
     <string name="app_home_row_delete">احذف هذا الصف</string>
+
+    <!-- Playlists, shuffle and repeat (owner request of 2026-11-29) -->
+    <string name="app_playlists">قوائم التشغيل</string>
+    <string name="app_playlist_new">قائمة جديدة</string>
+    <string name="app_playlist_name">اسم القائمة</string>
+    <string name="app_playlist_create">إنشاء</string>
+    <string name="app_playlist_create_add">إنشاء وإضافة</string>
+    <string name="app_playlist_save">حفظ</string>
+    <string name="app_playlist_add">إضافة إلى قائمة تشغيل</string>
+    <string name="app_playlist_add_series">كل الحلقات الموجودة على الهاتف، بالترتيب</string>
+    <string name="app_select_playlist">قائمة تشغيل</string>
+    <plurals name="app_playlist_added">
+        <item quantity="zero">لم يُضف شيء إلى %2$s.</item>
+        <item quantity="one">أُضيف فيديو واحد إلى %2$s.</item>
+        <item quantity="two">أُضيف فيديوان إلى %2$s.</item>
+        <item quantity="few">أُضيفت %1$d فيديوهات إلى %2$s.</item>
+        <item quantity="many">أُضيف %1$d فيديو إلى %2$s.</item>
+        <item quantity="other">أُضيف %1$d فيديو إلى %2$s.</item>
+    </plurals>
+    <plurals name="app_playlist_already">
+        <item quantity="zero">لا شيء منها كان في القائمة من قبل.</item>
+        <item quantity="one">وفيديو واحد كان في القائمة من قبل.</item>
+        <item quantity="two">وفيديوان كانا في القائمة من قبل.</item>
+        <item quantity="few">و%d فيديوهات كانت في القائمة من قبل.</item>
+        <item quantity="many">و%d فيديو كانت في القائمة من قبل.</item>
+        <item quantity="other">و%d فيديو كانت في القائمة من قبل.</item>
+    </plurals>
+    <string name="app_playlist_all_already">موجودة من قبل في %1$s. لم يُضف شيء.</string>
+    <string name="app_playlist_nothing">لا يوجد هنا ما يمكن إضافته: لا شيء منه على الهاتف الآن.</string>
+    <string name="app_playlist_failed">تعذّرت الإضافة إلى القائمة.</string>
+    <string name="app_playlist_open">افتح القائمة</string>
+    <string name="app_playlists_empty_title">لا توجد قوائم تشغيل بعد</string>
+    <string name="app_playlists_empty_body">اضغط + لإنشاء قائمة، أو اضغط مطولًا على أي فيديو واختر «إضافة إلى قائمة تشغيل».</string>
+    <string name="app_playlist_empty">هذه القائمة فارغة. اضغط مطولًا على فيلم أو حلقة أو فيديو في أي مكان من المكتبة واختر «إضافة إلى قائمة تشغيل».</string>
+    <string name="app_playlist_shuffle">تشغيل عشوائي</string>
+    <string name="app_playlist_play_all">تشغيل الكل</string>
+    <string name="app_playlist_shuffle_all">تشغيل الكل عشوائيًا</string>
+    <string name="app_playlist_rename">إعادة تسمية</string>
+    <string name="app_playlist_delete">حذف القائمة</string>
+    <string name="app_playlist_delete_title">حذف %1$s؟</string>
+    <string name="app_playlist_delete_body">تُحذف القائمة فقط. فيديوهاتها تبقى على الهاتف.</string>
+    <string name="app_playlist_remove_item">إزالة من هذه القائمة</string>
+    <string name="app_playlist_gone">الملف غير موجود</string>
+    <string name="app_playlist_nothing_to_play">لا يوجد أي فيديو من هذه القائمة على الهاتف الآن.</string>
+    <string name="app_button_repeat">التكرار</string>
+    <string name="app_button_repeat_hint">متوقف، القائمة كلها، أو هذا الفيديو من جديد</string>
+    <string name="app_button_shuffle">تشغيل عشوائي</string>
+    <string name="app_button_shuffle_hint">يظهر أثناء تشغيل قائمة</string>
+    <string name="app_button_queue">التالي في القائمة</string>
+    <string name="app_button_queue_hint">قائمة ما سيُشغَّل، للانتقال إلى أي فيديو. يظهر أثناء تشغيل قائمة.</string>
 </resources>

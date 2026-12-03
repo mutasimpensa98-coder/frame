@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.AddToQueue
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.MoreVert
@@ -20,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +43,7 @@ import com.frameglass.data.api.ViewPlace
 import com.frameglass.data.api.ViewSize
 import com.frameglass.data.api.foldersView
 import com.frameglass.data.api.frameServices
+import com.frameglass.data.api.playlists
 import com.frameglass.glass.FrameSizes
 import com.frameglass.glass.FrameSpacing
 import com.frameglass.glass.GlassIconButton
@@ -60,6 +64,7 @@ import com.frameglass.player.nav.LocalNavigator
 import com.frameglass.player.nav.barExtrasInMenu
 import com.frameglass.player.nav.LocalTabSwipeLock
 import com.frameglass.player.nav.Route
+import com.frameglass.player.playlists.QueueStarts
 import com.frameglass.player.quick.TonightSheet
 import com.frameglass.player.search.SearchAction
 import com.frameglass.player.search.SearchBack
@@ -87,6 +92,7 @@ import com.frameglass.player.views.ViewButton
 import com.frameglass.player.views.rememberViewSize
 import com.frameglass.player.views.ViewGrid
 import com.frameglass.player.views.titleItems
+import kotlinx.coroutines.launch
 
 private const val SkeletonCount = 9
 private val ListSkeletonHeight = 96.dp
@@ -121,6 +127,8 @@ internal fun LibraryScreen(asPage: Boolean = false) {
     val search = rememberSearchMode()
     val searched = rememberSearch({ search.asked }, library::search)
     val chipOrder = settings?.libraryChips
+    val playlists = LocalContext.current.frameServices.playlists
+    val scope = rememberCoroutineScope()
 
     // Library opens on the first chip of the owner's order. It waits while that chip is Anime or Watchlist and
     // their lists have not loaded, so the screen never opens on one filter and jumps to another.
@@ -219,7 +227,20 @@ internal fun LibraryScreen(asPage: Boolean = false) {
                     actions = {
                         SearchAction(search, stringResource(R.string.app_library_search))
                         ViewButton(viewPlace)
-                        LibraryMenu(tonight, saveRow = if (folders || filter == null) null else saveSheet)
+                        LibraryMenu(
+                            tonight = tonight,
+                            saveRow = if (folders || filter == null) null else saveSheet,
+                            // Owner request of 2026-11-29: what Library lists now plays as one queue, a series as
+                            // its episodes in order. Folders have their own buttons on a folder's page.
+                            playAll = if (folders || titles.isNullOrEmpty()) {
+                                null
+                            } else {
+                                { shuffle ->
+                                    val shown = QueueStarts.ofTitles(titles.orEmpty())
+                                    scope.launch { QueueStarts.of(playlists.queue(shown), shuffle)?.let(navigator::playQueue) }
+                                }
+                            },
+                        )
                         if (!asPage) AddFolderButton()
                     },
                 )
@@ -368,7 +389,7 @@ private fun LibraryChips(
 
 /** R13: the random pick lives behind this menu, so the bar keeps its two buttons in view. */
 @Composable
-private fun LibraryMenu(tonight: GlassSheetState, saveRow: GlassSheetState?) {
+private fun LibraryMenu(tonight: GlassSheetState, saveRow: GlassSheetState?, playAll: ((shuffle: Boolean) -> Unit)?) {
     val navigator = LocalNavigator.current
     // With four buttons the bar has no room for the gear that stands in for a Settings tab, so it is a row here.
     val settingsRow = barExtrasInMenu()
@@ -381,6 +402,33 @@ private fun LibraryMenu(tonight: GlassSheetState, saveRow: GlassSheetState?) {
             modifier = Modifier.glassSheetOrigin(tonight).then(if (saveRow != null) Modifier.glassSheetOrigin(saveRow) else Modifier),
         )
         GlassMenu(expanded = open, onDismiss = { open = false }) {
+            // Owner request of 2026-11-29: the owner's playlists live behind this menu, not behind a tab of their own.
+            GlassRow(
+                text = stringResource(R.string.app_playlists),
+                icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                onClick = {
+                    open = false
+                    navigator.push(Route.Playlists)
+                },
+            )
+            if (playAll != null) {
+                GlassRow(
+                    text = stringResource(R.string.app_playlist_play_all),
+                    icon = Icons.Rounded.PlayArrow,
+                    onClick = {
+                        open = false
+                        playAll(false)
+                    },
+                )
+                GlassRow(
+                    text = stringResource(R.string.app_playlist_shuffle_all),
+                    icon = Icons.Rounded.Shuffle,
+                    onClick = {
+                        open = false
+                        playAll(true)
+                    },
+                )
+            }
             // Owner request of 2026-11-29: what Library shows now becomes a row of Home.
             if (saveRow != null) {
                 GlassRow(

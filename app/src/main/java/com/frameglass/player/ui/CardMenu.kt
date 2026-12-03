@@ -43,6 +43,7 @@ import com.frameglass.data.api.FolderEntry
 import com.frameglass.data.api.MediaEntry
 import com.frameglass.data.api.MediaGroup
 import com.frameglass.data.api.PlayRef
+import com.frameglass.data.api.PlaylistSource
 import com.frameglass.data.api.TitleDetail
 import com.frameglass.data.api.frameServices
 import com.frameglass.data.api.versions
@@ -55,6 +56,7 @@ import com.frameglass.glass.rememberGlassSheetState
 import com.frameglass.player.R
 import com.frameglass.player.nav.LocalNavigator
 import com.frameglass.player.nav.Route
+import com.frameglass.player.playlists.AddToPlaylistRow
 import com.frameglass.player.select.LocalSelection
 import com.frameglass.player.select.SelectItem
 import com.frameglass.player.select.selectionStarter
@@ -230,6 +232,13 @@ private fun TitleActions(target: CardTarget.Title, sheet: GlassSheetState, onSel
     val rows = CardMenuRules.titleRows(detail.kind, files.size, detail.play, target.play, target.episode)
     rows.popUp?.let { PopUpRow(it, sheet::close) }
     SelectRow(onSelect, sheet::close)
+    // Owner request of 2026-11-29. A series goes in as its episodes on storage, in order, and the row says so.
+    if (files.isNotEmpty()) {
+        AddToPlaylistRow(
+            supporting = stringResource(R.string.app_playlist_add_series).takeIf { rows.delete == DeleteWording.WHOLE_SERIES },
+            onPicked = sheet::close,
+        ) { listOf(PlaylistSource.Title(detail.id)) }
+    }
     GlassRow(
         text = stringResource(if (detail.watchlist) R.string.app_menu_watchlist_remove else R.string.app_menu_watchlist_add),
         icon = if (detail.watchlist) Icons.Rounded.BookmarkRemove else Icons.Rounded.BookmarkAdd,
@@ -338,6 +347,12 @@ private fun PlaceActions(entry: FolderEntry, sheet: GlassSheetState, onSelect: (
     }
     entry.play?.let { PopUpRow(it, sheet::close) }
     SelectRow(onSelect, sheet::close)
+    // Owner request of 2026-11-29: a video goes into a playlist by itself, and a folder as the videos it stands for.
+    if (fileRow != null) {
+        AddToPlaylistRow(onPicked = sheet::close) { listOf(PlaylistSource.File(fileRow)) }
+    } else if (content.isNotEmpty()) {
+        AddToPlaylistRow(onPicked = sheet::close) { listOf(PlaylistSource.Folder(entry.path, entry.direct)) }
+    }
     ExcludeRow(if (entry.isDirectory) entry.path else entry.path.substringBeforeLast('/'), sheet)
     val found = content
     if (found.isNotEmpty()) {

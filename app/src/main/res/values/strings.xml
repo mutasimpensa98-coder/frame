@@ -804,4 +804,46 @@
     <string name="app_home_row_videos_hint">Your own and social videos</string>
     <string name="app_home_row_saved_hint">Saved from Library</string>
     <string name="app_home_row_delete">Delete this row</string>
+
+    <!-- Playlists, shuffle and repeat (owner request of 2026-11-29) -->
+    <string name="app_playlists">Playlists</string>
+    <string name="app_playlist_new">New playlist</string>
+    <string name="app_playlist_name">Playlist name</string>
+    <string name="app_playlist_create">Create</string>
+    <string name="app_playlist_create_add">Create and add</string>
+    <string name="app_playlist_save">Save</string>
+    <string name="app_playlist_add">Add to playlist</string>
+    <string name="app_playlist_add_series">Every episode on the phone, in order</string>
+    <string name="app_select_playlist">Playlist</string>
+    <plurals name="app_playlist_added">
+        <item quantity="one">%1$d video added to %2$s.</item>
+        <item quantity="other">%1$d videos added to %2$s.</item>
+    </plurals>
+    <plurals name="app_playlist_already">
+        <item quantity="one">%d more was already in the list.</item>
+        <item quantity="other">%d more were already in the list.</item>
+    </plurals>
+    <string name="app_playlist_all_already">Already in %1$s. Nothing was added.</string>
+    <string name="app_playlist_nothing">Nothing here can be added: none of it is on the phone now.</string>
+    <string name="app_playlist_failed">Could not add to the playlist.</string>
+    <string name="app_playlist_open">Open the playlist</string>
+    <string name="app_playlists_empty_title">No playlists yet</string>
+    <string name="app_playlists_empty_body">Tap + to make one, or long-press any video and choose “Add to playlist”.</string>
+    <string name="app_playlist_empty">This playlist is empty. Long-press a film, an episode or a video anywhere in the library and choose “Add to playlist”.</string>
+    <string name="app_playlist_shuffle">Shuffle</string>
+    <string name="app_playlist_play_all">Play all</string>
+    <string name="app_playlist_shuffle_all">Shuffle all</string>
+    <string name="app_playlist_rename">Rename</string>
+    <string name="app_playlist_delete">Delete playlist</string>
+    <string name="app_playlist_delete_title">Delete %1$s?</string>
+    <string name="app_playlist_delete_body">Only the list is deleted. Its videos stay on the phone.</string>
+    <string name="app_playlist_remove_item">Remove from this playlist</string>
+    <string name="app_playlist_gone">File not found</string>
+    <string name="app_playlist_nothing_to_play">None of these videos is on the phone now.</string>
+    <string name="app_button_repeat">Repeat</string>
+    <string name="app_button_repeat_hint">Off, the whole queue, or this video again</string>
+    <string name="app_button_shuffle">Shuffle</string>
+    <string name="app_button_shuffle_hint">Shown while a playlist or a queue plays</string>
+    <string name="app_button_queue">Up next</string>
+    <string name="app_button_queue_hint">The queue, to jump to any video. Shown while a queue plays.</string>
 </resources>

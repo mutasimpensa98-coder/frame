@@ -141,6 +141,9 @@ internal class UiModel(
     /** The delete inside the private folder, which is for good and has a confirmation of its own. */
     val vaultDeletes = VaultDeleteFlow(services, scope)
 
+    /** "Add to playlist", from every menu and from the selection bar (owner request of 2026-11-29). */
+    val playlists = PlaylistFlow(services, scope)
+
     /** The swipe to refresh of Home and Library, with live progress and then its summary. */
     val refreshes = RefreshFlow(scope, start = { library.refreshWithProgress() })
 }

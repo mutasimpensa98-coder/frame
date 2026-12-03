@@ -4,7 +4,10 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Loop
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Repeat
@@ -44,6 +47,9 @@ private val PlayerButton.icon: ImageVector
         PlayerButton.SLEEP -> Icons.Rounded.Bedtime
         PlayerButton.AB_LOOP -> Icons.Rounded.Repeat
         PlayerButton.ROTATE -> Icons.Rounded.ScreenRotation
+        PlayerButton.REPEAT -> Icons.Rounded.Loop
+        PlayerButton.SHUFFLE -> Icons.Rounded.Shuffle
+        PlayerButton.QUEUE -> Icons.AutoMirrored.Rounded.PlaylistPlay
     }
 
 private val PlayerButton.hue: TileHue
@@ -57,6 +63,9 @@ private val PlayerButton.hue: TileHue
         PlayerButton.SLEEP -> TileHue.Sky
         PlayerButton.AB_LOOP -> TileHue.Green
         PlayerButton.ROTATE -> TileHue.Grey
+        PlayerButton.REPEAT -> TileHue.Amber
+        PlayerButton.SHUFFLE -> TileHue.Red
+        PlayerButton.QUEUE -> TileHue.Blue
     }
 
 @get:StringRes
@@ -71,6 +80,9 @@ private val PlayerButton.title: Int
         PlayerButton.SLEEP -> R.string.app_button_sleep
         PlayerButton.AB_LOOP -> R.string.app_button_abloop
         PlayerButton.ROTATE -> R.string.app_button_rotate
+        PlayerButton.REPEAT -> R.string.app_button_repeat
+        PlayerButton.SHUFFLE -> R.string.app_button_shuffle
+        PlayerButton.QUEUE -> R.string.app_button_queue
     }
 
 @get:StringRes
@@ -85,6 +97,9 @@ private val PlayerButton.hint: Int
         PlayerButton.SLEEP -> R.string.app_button_sleep_hint
         PlayerButton.AB_LOOP -> R.string.app_button_abloop_hint
         PlayerButton.ROTATE -> R.string.app_button_rotate_hint
+        PlayerButton.REPEAT -> R.string.app_button_repeat_hint
+        PlayerButton.SHUFFLE -> R.string.app_button_shuffle_hint
+        PlayerButton.QUEUE -> R.string.app_button_queue_hint
     }
 
 /**

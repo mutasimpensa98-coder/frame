@@ -4,6 +4,7 @@ import com.frameglass.data.api.EpisodeRow
 import com.frameglass.data.api.FileVersion
 import com.frameglass.data.api.FolderEntry
 import com.frameglass.data.api.MediaEntry
+import com.frameglass.data.api.PlaylistSource
 import com.frameglass.data.api.TitleCard
 import com.frameglass.data.api.WatchTarget
 import com.frameglass.player.ui.CardMenuRules
@@ -108,6 +109,9 @@ internal enum class SelectionAction {
     FAVORITE_REMOVE,
     MARK_WATCHED,
     MARK_UNWATCHED,
+
+    /** Owner request of 2026-11-29: the picks go into a playlist, a new one or one the owner already has. */
+    ADD_TO_PLAYLIST,
     HIDE,
     MOVE_TO_PRIVATE,
     MOVE_OUT,
@@ -159,6 +163,7 @@ internal object SelectionRules {
             SelectionAction.WATCHLIST_ADD,
             SelectionAction.FAVORITE_ADD,
             SelectionAction.MARK_WATCHED,
+            SelectionAction.ADD_TO_PLAYLIST,
             SelectionAction.HIDE,
             SelectionAction.MOVE_TO_PRIVATE,
             SelectionAction.DELETE,
@@ -167,6 +172,7 @@ internal object SelectionRules {
             SelectionAction.FAVORITE_REMOVE,
             SelectionAction.WATCHLIST_ADD,
             SelectionAction.MARK_WATCHED,
+            SelectionAction.ADD_TO_PLAYLIST,
             SelectionAction.HIDE,
             SelectionAction.MOVE_TO_PRIVATE,
             SelectionAction.DELETE,
@@ -175,13 +181,16 @@ internal object SelectionRules {
             SelectionAction.WATCHLIST_REMOVE,
             SelectionAction.FAVORITE_ADD,
             SelectionAction.MARK_WATCHED,
+            SelectionAction.ADD_TO_PLAYLIST,
             SelectionAction.HIDE,
             SelectionAction.MOVE_TO_PRIVATE,
             SelectionAction.DELETE,
         )
-        SelectionPlace.FOLDERS -> listOf(SelectionAction.MOVE_TO_PRIVATE, SelectionAction.DELETE)
+        SelectionPlace.FOLDERS ->
+            listOf(SelectionAction.ADD_TO_PLAYLIST, SelectionAction.MOVE_TO_PRIVATE, SelectionAction.DELETE)
         SelectionPlace.EPISODES -> listOf(
             SelectionAction.MARK_WATCHED,
+            SelectionAction.ADD_TO_PLAYLIST,
             SelectionAction.MOVE_TO_PRIVATE,
             SelectionAction.DELETE,
         )
@@ -204,6 +213,7 @@ internal object SelectionRules {
         SelectionAction.MARK_WATCHED,
         SelectionAction.MARK_UNWATCHED,
         -> items.any { watched(it) != null }
+        SelectionAction.ADD_TO_PLAYLIST,
         SelectionAction.MOVE_TO_PRIVATE,
         SelectionAction.DELETE,
         -> items.any { it !is SelectItem.Private && it.onStorage }
@@ -256,6 +266,21 @@ internal object SelectionRules {
             is SelectItem.Title -> WatchTarget.Title(item.id)
             is SelectItem.Episode -> WatchTarget.Playable(item.playableKey)
             else -> null
+        }
+    }.distinct()
+
+    /**
+     * What "Add to playlist" hands over, in pick order: a title, a video file, a folder or an episode. A series
+     * stands for its episodes and a folder for its videos, which :data works out. Nothing that is off storage goes,
+     * and nothing from the private folder ever does.
+     */
+    fun playlistSources(items: Collection<SelectItem>): List<PlaylistSource> = items.filter { it.onStorage }.mapNotNull { item ->
+        when (item) {
+            is SelectItem.Title -> PlaylistSource.Title(item.id)
+            is SelectItem.File -> PlaylistSource.File(item.fileRowId)
+            is SelectItem.Folder -> PlaylistSource.Folder(item.path, item.direct)
+            is SelectItem.Episode -> PlaylistSource.Playable(item.playableKey)
+            is SelectItem.Private -> null
         }
     }.distinct()
 

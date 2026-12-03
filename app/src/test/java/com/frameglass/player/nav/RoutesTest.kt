@@ -30,6 +30,8 @@ class RoutesTest {
             Route.MediaManager,
             Route.PrivateFolder,
             Route.Stats,
+            Route.Playlists,
+            Route.Playlist(12),
             Route.Details(7, ArtRef("library:7", "/data/cover.jpg")),
             Route.Details(8),
             Route.Person(3),

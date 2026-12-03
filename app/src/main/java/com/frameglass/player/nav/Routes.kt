@@ -38,6 +38,12 @@ internal sealed interface Route {
     data object MediaManager : Route
     data object PrivateFolder : Route
     data object Stats : Route
+
+    /** Every playlist (owner request of 2026-11-29), reached from Library's menu. */
+    data object Playlists : Route
+
+    /** One playlist, by its id. */
+    data class Playlist(val id: Long) : Route
     data class Settings(val topic: SettingsTopic) : Route
 
     /** One folder, title or clip group in Media Manager: the fields MediaManager.children reads, as plain values. */
@@ -90,6 +96,8 @@ private fun Route.encode(): String = when (this) {
     Route.MediaManager -> "media"
     Route.PrivateFolder -> "private"
     Route.Stats -> "stats"
+    Route.Playlists -> "playlists"
+    is Route.Playlist -> fields("playlist", id)
     is Route.Settings -> fields("settings", topic.name)
     is Route.MediaItems -> fields("mediaItems", kind.name, id, name, titleId, folderPath)
     is Route.Details -> fields("details", titleId, art.key, art.path)
@@ -111,6 +119,8 @@ private fun decode(saved: String): Route? {
         "media" -> Route.MediaManager
         "private" -> Route.PrivateFolder
         "stats" -> Route.Stats
+        "playlists" -> Route.Playlists
+        "playlist" -> text(1)?.toLongOrNull()?.let(Route::Playlist)
         "settings" -> text(1)?.let { Route.Settings(SettingsTopic.valueOf(it)) }
         "mediaItems" -> {
             val kind = text(1)
