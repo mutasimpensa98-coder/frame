@@ -20,6 +20,8 @@ import com.frameglass.data.api.BarSections
 import com.frameglass.data.api.ChipOrder
 import com.frameglass.data.api.CustomThemeDefaults
 import com.frameglass.data.api.FoldersMode
+import com.frameglass.data.api.HomeRows
+import com.frameglass.data.api.SavedRows
 import com.frameglass.data.api.SettingsRepository
 import com.frameglass.data.api.ViewPlace
 import com.frameglass.data.api.ViewSize
@@ -105,6 +107,18 @@ private object Prefs {
     val foldersMode = stringPreferencesKey(LayoutKeys.FOLDERS_MODE)
     val libraryChips = stringPreferencesKey(LayoutKeys.LIBRARY_CHIPS)
     // ---- End of library layout. ----
+
+    // ---- Library plus (owner requests of 2026-11-29). Keep this block whole. ----
+    /** Both are absent until the owner changes Home's rows or saves a row from Library. */
+    val homeRows = stringPreferencesKey(LibraryPlusKeys.HOME_ROWS)
+    val savedRows = stringPreferencesKey(LibraryPlusKeys.SAVED_ROWS)
+    // ---- End of library plus. ----
+}
+
+/** The preference names of Library plus. A name never changes once a build has shipped with it. */
+internal object LibraryPlusKeys {
+    const val HOME_ROWS = "homeRows"
+    const val SAVED_ROWS = "savedRows"
 }
 
 /** The preference names of the library layout. A name never changes once a build has shipped with it. */
@@ -125,7 +139,22 @@ internal object ViewKeys {
 
 /** How AppSettings is laid out in the preferences file. Pure, so a round trip is tested without a phone. */
 internal object SettingsPrefs {
-    fun read(p: Preferences): AppSettings = readLibraryLayout(p, readBar(p, readViews(p, readBase(p))))
+    fun read(p: Preferences): AppSettings = readLibraryPlus(p, readLibraryLayout(p, readBar(p, readViews(p, readBase(p)))))
+
+    // ---- Library plus (owner requests of 2026-11-29): read and written apart from the lists below. ----
+    private fun readLibraryPlus(p: Preferences, s: AppSettings): AppSettings {
+        val saved = SavedRows.decode(p[Prefs.savedRows])
+        // The order names saved rows by id, so it is read against the rows that are there.
+        return s.copy(savedRows = saved, homeRows = HomeRows.normalise(p[Prefs.homeRows], saved.orEmpty()))
+    }
+
+    private fun writeLibraryPlus(p: MutablePreferences, s: AppSettings) {
+        val saved = s.savedRows?.takeIf { it.isNotEmpty() }
+        if (saved == null) p.remove(Prefs.savedRows) else p[Prefs.savedRows] = SavedRows.encode(saved)
+        val rows = HomeRows.normalise(s.homeRows, saved.orEmpty())
+        if (rows == null) p.remove(Prefs.homeRows) else p[Prefs.homeRows] = rows
+    }
+    // ---- End of library plus. ----
 
     // ---- View sizes (owner request of 2026-11-21): read and written apart from the lists below. ----
     private fun readViews(p: Preferences, s: AppSettings): AppSettings =
@@ -249,6 +278,7 @@ internal object SettingsPrefs {
         writeViews(p, s)
         writeBar(p, s)
         writeLibraryLayout(p, s)
+        writeLibraryPlus(p, s)
     }
 }
 

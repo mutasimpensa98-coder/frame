@@ -501,6 +501,7 @@ internal class TitleOps(
         }
         if (loser.favorite) titles.setFavorite(survivorId, true)
         if (loser.watchlistAt != null && survivor.watchlistAt == null) titles.setWatchlist(survivorId, loser.watchlistAt)
+        if (loser.myRating != null && survivor.myRating == null) titles.setMyRating(survivorId, loser.myRating)
         // The stats keep the loser's time under the title that stays.
         for (row in watch.logOfTitle(loserId)) {
             val kept = watch.logRow(row.day, survivorId)

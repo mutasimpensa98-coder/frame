@@ -6,7 +6,10 @@ import com.frameglass.data.api.AutoSubtitleMode
 import com.frameglass.data.api.BarSections
 import com.frameglass.data.api.ChipOrder
 import com.frameglass.data.api.FoldersMode
+import com.frameglass.data.api.HomeRows
+import com.frameglass.data.api.SavedRows
 import com.frameglass.data.api.MatchState
+import com.frameglass.data.api.MyRating
 import com.frameglass.data.api.SegmentKind
 import com.frameglass.data.api.ThemeId
 import com.frameglass.data.api.ThemeMode
@@ -108,10 +111,33 @@ internal data class BackupSettings(
     val foldersMode: String? = null,
     val libraryChips: List<String>? = null,
     // ---- End of library layout. ----
+    // ---- Library plus (owner requests of 2026-11-29). Keep this block whole. ----
+    /**
+     * Home's rows as HomeRows writes them, and the saved rows as SavedRows writes them. Null in a backup written
+     * before them, and when the owner never changed Home or saved no row: both keep what the phone holds. So does a
+     * value this build cannot read. Rows a later build wrote that this one does not know are skipped.
+     */
+    val homeRows: String? = null,
+    val savedRows: String? = null,
+    // ---- End of library plus. ----
 ) {
     /** [current] is what the phone holds now, for the fields an older backup does not have. */
     fun toAppSettings(fontExists: Boolean, current: AppSettings) =
-        withLibraryLayout(withBar(withViews(base(fontExists, current), current), current), current)
+        withLibraryPlus(withLibraryLayout(withBar(withViews(base(fontExists, current), current), current), current), current)
+
+    // ---- Library plus (owner requests of 2026-11-29): restored and saved apart from the lists below. ----
+    private fun withLibraryPlus(restored: AppSettings, current: AppSettings): AppSettings {
+        val saved = SavedRows.decode(savedRows) ?: current.savedRows
+        // The phone's order may name rows the backup does not have, and the other way round: read against the rows kept.
+        val rows = HomeRows.normalise(homeRows, saved.orEmpty()) ?: HomeRows.normalise(current.homeRows, saved.orEmpty())
+        return restored.copy(savedRows = saved, homeRows = rows)
+    }
+
+    private fun libraryPlusOf(s: AppSettings) = copy(
+        homeRows = HomeRows.normalise(s.homeRows, s.savedRows.orEmpty()),
+        savedRows = s.savedRows?.takeIf { it.isNotEmpty() }?.let(SavedRows::encode),
+    )
+    // ---- End of library plus. ----
 
     // ---- Library layout (owner requests of 2026-11-22): restored and saved apart from the lists below. ----
     private fun withLibraryLayout(restored: AppSettings, current: AppSettings): AppSettings = restored.copy(
@@ -205,7 +231,7 @@ internal data class BackupSettings(
             s.sendFileHash, s.vaultLockSeconds, s.cinemaMode, s.tmdbEnabled, s.imdbEnabled, s.autoSubtitles.name,
             s.hideUnseenStills, s.theme.name, s.followSystem, s.customHue, s.customShade, s.customSurface,
             s.customAccent,
-        ).viewsOf(s).barOf(s).libraryLayoutOf(s)
+        ).viewsOf(s).barOf(s).libraryLayoutOf(s).libraryPlusOf(s)
     }
 }
 
@@ -241,7 +267,22 @@ internal data class BackupTitle(
     val favorite: Boolean = false,
     /** When the title joined the watchlist. Null when it is not there, and in a backup written before the watchlist. */
     val watchlistAt: Long? = null,
+    /**
+     * The owner's own rating, 1 to 10, or [BackupCodec.NOT_RATED]. Null only in a backup written before ratings
+     * (2026-11-29), which keeps what the phone holds.
+     */
+    val myRating: Int? = null,
 )
+
+/** The owner's rating through a restore. Pure, so an old backup and a new one are tested without a phone. */
+internal object BackupRatings {
+    /** A backup from before ratings keeps [onPhone]; a newer one says the rating, or that there is none. */
+    fun restored(saved: Int?, onPhone: Int?): Int? = when (saved) {
+        null -> onPhone
+        BackupCodec.NOT_RATED -> null
+        else -> MyRating.valid(saved)
+    }
+}
 
 @Serializable
 internal data class BackupAlias(val groupKey: String, val titleId: Long)
@@ -351,6 +392,9 @@ internal object BackupCodec {
     const val JSON_ENTRY = "backup.json"
     const val COVER_DIR = "covers/"
 
+    /** BackupTitle.myRating of a title the owner has not rated, so a restore clears a rating made since. */
+    const val NOT_RATED = 0
+
     private val json = Json {
         encodeDefaults = true
         explicitNulls = true
@@ -401,6 +445,7 @@ internal object BackupCodec {
             require(isEnum<MatchState>(title.matchState), "bad match state")
             require(title.groupKey.isNotEmpty() && title.localName.isNotEmpty(), "empty title")
             title.coverFile?.let { require(it in coverEntries, "missing cover file") }
+            title.myRating?.let { require(it == NOT_RATED || MyRating.valid(it) != null, "bad rating") }
         }
         doc.aliases.forEach { require(it.titleId in titleIds, "alias of an unknown title") }
         doc.roots.forEach { require(safeRelative(it.relPath), "bad folder path") }

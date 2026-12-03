@@ -235,6 +235,9 @@ interface TitleDao {
     @Query("UPDATE Title SET watchlistAt = :at WHERE id = :id")
     suspend fun setWatchlist(id: Long, at: Long?)
 
+    @Query("UPDATE Title SET myRating = :rating WHERE id = :id")
+    suspend fun setMyRating(id: Long, rating: Int?)
+
     @Query("UPDATE Title SET matchState = :state WHERE id = :id")
     suspend fun setMatchState(id: Long, state: MatchState)
 
@@ -256,14 +259,14 @@ interface TitleDao {
 
     @Query(
         "SELECT id, kind, name, year, coverPath, framePath, backdropPath, logoPath, dominantColor, collectionId, " +
-            "matchState, sortKey, createdAt, favorite, seriesStatus, nextAirDate, nextSeason, nextEpisode, watchlistAt FROM Title " +
+            "matchState, sortKey, createdAt, favorite, seriesStatus, nextAirDate, nextSeason, nextEpisode, watchlistAt, myRating FROM Title " +
             "WHERE removed = 0",
     )
     suspend fun titleRows(): List<TitleRow>
 
     @Query(
         "SELECT id, kind, name, year, coverPath, framePath, backdropPath, logoPath, dominantColor, collectionId, " +
-            "matchState, sortKey, createdAt, favorite, seriesStatus, nextAirDate, nextSeason, nextEpisode, watchlistAt FROM Title " +
+            "matchState, sortKey, createdAt, favorite, seriesStatus, nextAirDate, nextSeason, nextEpisode, watchlistAt, myRating FROM Title " +
             "WHERE removed = 1",
     )
     suspend fun hiddenRows(): List<TitleRow>

@@ -63,7 +63,7 @@ class MigrationSchemaTest {
         val addColumn = Regex("""^ALTER TABLE `\w+` ADD COLUMN """)
         (
             Migrations.STATEMENTS_1_2 + Migrations.STATEMENTS_2_3 + Migrations.STATEMENTS_3_4 + Migrations.STATEMENTS_4_5 +
-                Migrations.STATEMENTS_5_6
+                Migrations.STATEMENTS_5_6 + Migrations.STATEMENTS_6_7
         ).forEach { sql ->
             assertTrue(sql, sql.startsWith("CREATE ") || addColumn.containsMatchIn(sql))
         }
@@ -147,6 +147,23 @@ class MigrationSchemaTest {
         assertEquals(2, Migrations.STATEMENTS_5_6.size)
         assertEquals(5, Migrations.MIGRATION_5_6.startVersion)
         assertEquals(6, Migrations.MIGRATION_5_6.endVersion)
+    }
+
+    @Test
+    fun stepSevenOnlyAddsTheOwnersRatingToTitle() {
+        val old = entities(6)
+        val new = entities(7)
+        assertEquals(old.keys, new.keys)
+        val changed = old.keys.filter { old.getValue(it).createSql(it) != new.getValue(it).createSql(it) }
+        assertEquals(listOf("Title"), changed)
+        assertEquals(columns(old.getValue("Title")) + "myRating", columns(new.getValue("Title")))
+        assertEquals(old.getValue("Title").indexSql("Title"), new.getValue("Title").indexSql("Title"))
+        val rating = field(7, "Title", "myRating")
+        assertEquals("INTEGER", rating.getValue("affinity").jsonPrimitive.content)
+        assertTrue(rating["notNull"]?.jsonPrimitive?.content != "true")
+        assertEquals(listOf("ALTER TABLE `Title` ADD COLUMN `myRating` INTEGER"), Migrations.STATEMENTS_6_7)
+        assertEquals(6, Migrations.MIGRATION_6_7.startVersion)
+        assertEquals(7, Migrations.MIGRATION_6_7.endVersion)
     }
 
     @Test

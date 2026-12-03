@@ -7,6 +7,10 @@ import com.frameglass.data.api.ApiKeyKind
 import com.frameglass.data.api.CastMember
 import com.frameglass.data.api.EpisodeRow
 import com.frameglass.data.api.FileVersion
+import com.frameglass.data.api.FilterFacets
+import com.frameglass.data.api.LibraryPlusSource
+import com.frameglass.data.api.MyRating
+import com.frameglass.data.api.TitleFilters
 import com.frameglass.data.api.FolderSort
 import com.frameglass.data.api.FolderView
 import com.frameglass.data.api.HomeFeed
@@ -114,7 +118,7 @@ internal class LibraryRepositoryImpl(
     private val clock: Clock,
     private val vault: Lazy<VaultPlayback>,
     private val backups: AutoBackupManager,
-) : LibraryRepository, VersionSource, RefreshSource, StatsSource, AutoBackupSource by backups {
+) : LibraryRepository, VersionSource, RefreshSource, StatsSource, LibraryPlusSource, AutoBackupSource by backups {
 
     private fun <T> view(block: suspend (Snapshot) -> T): Flow<T> =
         snapshots.flow.map(block).distinctUntilChanged().flowOn(Dispatchers.Default)
@@ -154,6 +158,16 @@ internal class LibraryRepositoryImpl(
 
     override fun titles(filter: LibraryFilter, sort: LibrarySort): Flow<List<TitleCard>> =
         view { TitleLists.library(it, filter, sort) }
+
+    override fun refinedTitles(filter: LibraryFilter, sort: LibrarySort, filters: TitleFilters): Flow<List<TitleCard>> =
+        view { TitleLists.library(it, filter, sort, filters) }
+
+    override fun filterFacets(filter: LibraryFilter): Flow<FilterFacets> = view { TitleLists.facets(it, filter) }
+
+    /** Kept while the title is hidden, as the watchlist is, so bringing it back brings the rating back. */
+    override suspend fun setMyRating(titleId: Long, rating: Int?) = withContext(Dispatchers.IO) {
+        db.titles().setMyRating(titleId, MyRating.valid(rating))
+    }
 
     override fun folder(path: String?): Flow<FolderView> = view { FolderBuilder.build(path, it) }
 
@@ -212,6 +226,7 @@ internal class LibraryRepositoryImpl(
             files = FileFactsBuilder.of(s, id),
             upcoming = Upcoming.of(info, EpisodeRows.today(s.now)),
             trailerKey = title.trailerKey,
+            myRating = info.myRating,
         )
     }
 

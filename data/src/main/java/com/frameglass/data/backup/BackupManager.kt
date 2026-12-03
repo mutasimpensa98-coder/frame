@@ -68,7 +68,7 @@ internal class BackupManager(
                 tmdbIsMovie = title.tmdbIsMovie, anilistId = title.anilistId, malId = title.malId, imdbId = title.imdbId,
                 matchState = title.matchState.name, matchConfidence = title.matchConfidence, manualMatch = title.manualMatch,
                 coverFile = entry, removed = title.removed, createdAt = title.createdAt, favorite = title.favorite,
-                watchlistAt = title.watchlistAt,
+                watchlistAt = title.watchlistAt, myRating = title.myRating ?: BackupCodec.NOT_RATED,
             )
         }
         val files = scan.allFiles()
@@ -159,7 +159,7 @@ internal class BackupManager(
                     tmdbId = item.tmdbId, tmdbIsMovie = item.tmdbIsMovie, anilistId = item.anilistId, malId = item.malId,
                     imdbId = item.imdbId, matchState = state, matchConfidence = item.matchConfidence,
                     manualMatch = item.manualMatch, removed = item.removed, favorite = item.favorite,
-                    watchlistAt = item.watchlistAt,
+                    watchlistAt = item.watchlistAt, myRating = BackupRatings.restored(item.myRating, existing.myRating),
                     coverPath = cover?.path ?: existing.coverPath, manualCover = cover != null || existing.manualCover,
                     dominantColor = colors?.dominant ?: existing.dominantColor,
                     coverLuma = colors?.luma ?: existing.coverLuma,
@@ -180,6 +180,7 @@ internal class BackupManager(
                 dominantColor = colors?.dominant, coverLuma = colors?.luma,
                 sortKey = Keys.normalize(item.localName), removed = item.removed, createdAt = item.createdAt,
                 favorite = item.favorite, watchlistAt = item.watchlistAt,
+                myRating = BackupRatings.restored(item.myRating, null),
             ),
         )
     }

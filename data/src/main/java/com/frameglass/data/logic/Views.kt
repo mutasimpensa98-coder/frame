@@ -3,12 +3,14 @@ package com.frameglass.data.logic
 import com.frameglass.data.api.ContinueItem
 import com.frameglass.data.api.EpisodeRow
 import com.frameglass.data.api.FileFacts
+import com.frameglass.data.api.FilterFacets
 import com.frameglass.data.api.FolderEntry
 import com.frameglass.data.api.FolderView
 import com.frameglass.data.api.HeroItem
 import com.frameglass.data.api.HomeFeed
 import com.frameglass.data.api.HomeRow
 import com.frameglass.data.api.HomeRowKind
+import com.frameglass.data.api.HomeRows
 import com.frameglass.data.api.LibraryFilter
 import com.frameglass.data.api.LibrarySort
 import com.frameglass.data.api.MatchState
@@ -16,7 +18,12 @@ import com.frameglass.data.api.PlayRef
 import com.frameglass.data.api.RatingInfo
 import com.frameglass.data.api.RatingSource
 import com.frameglass.data.api.RootFolderInfo
+import com.frameglass.data.api.SavedRow
+import com.frameglass.data.api.HomeRowSlot
 import com.frameglass.data.api.TitleCard
+import com.frameglass.data.api.TitleFilters
+import com.frameglass.data.api.homeLayout
+import com.frameglass.data.api.savedRow
 import com.frameglass.data.api.TitleKind
 import com.frameglass.data.db.EpisodeLite
 import com.frameglass.data.db.MediaFile
@@ -45,6 +52,7 @@ internal fun TitleInfo.card(): TitleCard = TitleCard(
     unavailable = !available,
     watched = watched,
     genre = genres.firstOrNull(),
+    myRating = myRating,
 )
 
 internal fun Playable.ref(): PlayRef = PlayRef(playableKey = key)
@@ -57,9 +65,36 @@ internal object TitleLists {
     // Real titles first, so Library opens on posters and not on the camera roll.
     private val BY_RECENT_TITLES_FIRST = compareBy<TitleInfo> { it.isClip }.then(BY_RECENT)
 
-    fun library(s: Snapshot, filter: LibraryFilter, sort: LibrarySort): List<TitleCard> {
+    // The titles the owner rated, best first, then the rest by name.
+    private val BY_MY_RATING = compareByDescending<TitleInfo> { it.myRating ?: 0 }.then(BY_NAME)
+
+    fun library(s: Snapshot, filter: LibraryFilter, sort: LibrarySort): List<TitleCard> =
+        sorted(pool(s, filter), sort).map { it.card() }
+
+    /** The chip [filter] with the filter sheet's [filters] on top, all from the snapshot in memory. */
+    fun library(s: Snapshot, filter: LibraryFilter, sort: LibrarySort, filters: TitleFilters): List<TitleCard> =
+        sorted(refined(s, filter, filters), sort).map { it.card() }
+
+    fun refined(s: Snapshot, filter: LibraryFilter, filters: TitleFilters): List<TitleInfo> {
+        val pool = pool(s, filter)
+        return if (filters.isEmpty) pool else pool.filter { TitleFilterRules.matches(it.filterFacts(), filters) }
+    }
+
+    /** What the filter sheet offers for [filter]. */
+    fun facets(s: Snapshot, filter: LibraryFilter): FilterFacets = TitleFilterRules.facets(pool(s, filter).map { it.filterFacts() })
+
+    fun sorted(items: List<TitleInfo>, sort: LibrarySort): List<TitleInfo> = items.sortedWith(
+        when (sort) {
+            LibrarySort.RECENT -> BY_RECENT_TITLES_FIRST
+            LibrarySort.NAME -> BY_NAME
+            LibrarySort.RATING -> BY_RATING
+            LibrarySort.MY_RATING -> BY_MY_RATING
+        },
+    )
+
+    private fun pool(s: Snapshot, filter: LibraryFilter): List<TitleInfo> {
         val cinema = s.settings.cinemaMode
-        val pool = s.infos.values.filter(s::inLibrary).filter { info ->
+        return s.infos.values.filter(s::inLibrary).filter { info ->
             when (filter) {
                 LibraryFilter.ALL -> !cinema || info.isRealTitle
                 LibraryFilter.MOVIES -> info.isFilm
@@ -72,12 +107,6 @@ internal object TitleLists {
                 LibraryFilter.FOLDERS -> false
             }
         }
-        val order = when (sort) {
-            LibrarySort.RECENT -> BY_RECENT_TITLES_FIRST
-            LibrarySort.NAME -> BY_NAME
-            LibrarySort.RATING -> BY_RATING
-        }
-        return pool.sortedWith(order).map { it.card() }
     }
 
     fun genre(s: Snapshot, name: String): List<TitleCard> =
@@ -121,21 +150,66 @@ internal object HomeBuilder {
             .sortedWith(compareByDescending<TitleInfo> { it.addedAt }.thenBy { it.id })
             .asSequence().filter(fits).take(RECENT_HEROES).toList()
         val heroKey = lastPlayed?.let { heroPlayable(it)?.key }
-        val allContinuing = continueWatching(shown, labels, EpisodeRows.today(s.now), s.settings.hideUnseenStills)
+        val layout = s.settings.homeLayout()
+        // Continue watching turned off on the Home rows page takes its cards away, the hero's spare one too.
+        val continueOn = layout?.isOn(HomeRowSlot.CONTINUE.id) ?: true
+        val allContinuing = if (continueOn) {
+            continueWatching(shown, labels, EpisodeRows.today(s.now), s.settings.hideUnseenStills)
+        } else {
+            emptyList()
+        }
         // The app drops a hero whose art does not decode, and then needs this card back.
         val heroCard = allContinuing.firstOrNull { it.play.playableKey == heroKey }
         val continuing = allContinuing.filter { it !== heroCard }
         val first = lastPlayed?.let { hero(it, onDisk).copy(continueItem = heroCard) }
         val heroes = listOfNotNull(first) + recent.map { hero(it, onDisk) }
-        val slots = MAX_ROWS - if (continuing.isEmpty()) 0 else 1
         val empty = live.isEmpty() || (s.roots.isEmpty() && !s.settings.scanWholePhone)
+        val rows = if (layout == null) {
+            val slots = MAX_ROWS - if (continuing.isEmpty()) 0 else 1
+            // Saved rows are the owner's own, like the watchlist, so they are not counted among the automatic ones.
+            listOfNotNull(watchlistRow(shown)) + rows(titles, s).take(slots) +
+                s.settings.savedRows.orEmpty().mapNotNull { savedRow(s, it) } + listOfNotNull(videosRow(shown))
+        } else {
+            chosenRows(layout.visible, s, shown, titles)
+        }
         return HomeFeed(
             heroes = heroes,
             continueWatching = continuing,
-            rows = listOfNotNull(watchlistRow(shown)) + rows(titles, s).take(slots) + listOfNotNull(videosRow(shown)),
+            rows = rows,
             empty = empty,
             cinemaEmpty = !empty && s.settings.cinemaMode && shown.isEmpty(),
         )
+    }
+
+    /**
+     * The rows the owner chose on the Home rows page, in the owner's order (owner request of 2026-11-29). Each shows
+     * when it has enough to show, by the same rule as on the automatic Home, and with no limit on how many.
+     * Continue watching is kept apart in HomeFeed, and HomeRows.continueIndex places it.
+     */
+    private fun chosenRows(keys: List<String>, s: Snapshot, shown: List<TitleInfo>, titles: List<TitleInfo>): List<HomeRow> =
+        keys.mapNotNull { key ->
+            when (HomeRowSlot.of(key)) {
+                HomeRowSlot.CONTINUE -> null
+                HomeRowSlot.WATCHLIST -> watchlistRow(shown)
+                HomeRowSlot.TOP_RATED -> row(HomeRowKind.TOP_RATED, null, topRated(titles))
+                HomeRowSlot.GENRE -> topGenre(titles)?.let { row(HomeRowKind.GENRE, it, ofGenre(titles, it)) }
+                HomeRowSlot.COLLECTION ->
+                    topCollection(titles)?.let { id -> row(HomeRowKind.COLLECTION, s.collections[id], ofCollection(titles, id)) }
+                HomeRowSlot.RECENT -> row(HomeRowKind.RECENT, null, TitleLists.recent(titles))
+                HomeRowSlot.VIDEOS -> videosRow(shown)
+                null -> HomeRows.savedIdOf(key)?.let(s.settings::savedRow)?.let { savedRow(s, it) }
+            }
+        }
+
+    /** A saved row holds what its filters find in Library, less what is not on storage now (F-L3). */
+    private fun savedItems(s: Snapshot, row: SavedRow): List<TitleInfo> =
+        TitleLists.sorted(TitleLists.refined(s, row.filter, row.filters).filter { it.available }, row.sort)
+
+    /** Shown with a single title, like the watchlist: the owner made it. */
+    private fun savedRow(s: Snapshot, row: SavedRow): HomeRow? {
+        val items = savedItems(s, row)
+        if (items.isEmpty()) return null
+        return HomeRow(HomeRowKind.SAVED, row.id, items.take(ROW_TITLES).map { it.card() }, (items.size - ROW_TITLES).coerceAtLeast(0))
     }
 
     private fun heroPlayable(info: TitleInfo): Playable? =
@@ -263,6 +337,7 @@ internal object HomeBuilder {
             HomeRowKind.VIDEOS -> clips(live)
             HomeRowKind.RECENT -> TitleLists.recent(shown.filter { !it.isClip })
             HomeRowKind.WATCHLIST -> watchlist(shown)
+            HomeRowKind.SAVED -> label?.let(s.settings::savedRow)?.let { savedItems(s, it) }.orEmpty()
         }
         return items.map { it.card() }
     }

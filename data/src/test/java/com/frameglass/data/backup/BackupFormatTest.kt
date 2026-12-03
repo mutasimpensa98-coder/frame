@@ -226,6 +226,31 @@ class BackupFormatTest {
     }
 
     @Test
+    fun theOwnersRatingSurvivesABackup() {
+        val saved = doc.copy(titles = listOf(title.copy(myRating = 8)))
+        assertEquals(8, read(zip(BackupCodec.encode(saved), cover)).doc.titles.single().myRating)
+        val none = doc.copy(titles = listOf(title.copy(myRating = BackupCodec.NOT_RATED)))
+        assertEquals(BackupCodec.NOT_RATED, read(zip(BackupCodec.encode(none), cover)).doc.titles.single().myRating)
+    }
+
+    @Test
+    fun aBackupWrittenBeforeRatingsStillRestores() {
+        val full = Json.parseToJsonElement(BackupCodec.encode(doc.copy(titles = listOf(title.copy(myRating = 4))))).jsonObject
+        val titles = full.getValue("titles").jsonArray.map { JsonObject(it.jsonObject - "myRating") }
+        val older = JsonObject(full + ("titles" to JsonArray(titles))).toString()
+        assertFalse(older.contains("myRating"))
+        val decoded = BackupCodec.decode(older)
+        BackupCodec.validate(decoded, setOf("covers/t5.jpg"))
+        assertEquals(null, decoded.titles.single().myRating)
+    }
+
+    @Test
+    fun rejectsARatingOutOfRange() {
+        invalid(doc.copy(titles = listOf(title.copy(myRating = 11))))
+        invalid(doc.copy(titles = listOf(title.copy(myRating = -1))))
+    }
+
+    @Test
     fun aBackupWrittenBeforeFavoritesStillRestores() {
         val full = Json.parseToJsonElement(BackupCodec.encode(doc)).jsonObject
         val titles = full.getValue("titles").jsonArray.map { JsonObject(it.jsonObject - "favorite") }
