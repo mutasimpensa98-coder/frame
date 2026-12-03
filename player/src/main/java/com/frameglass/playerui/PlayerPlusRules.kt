@@ -92,6 +92,18 @@ internal enum class EndStep {
  * its end, or runs into its credits, the same F-S3 moment that marks it watched. The offer to delete only ever
  * opens the app's own delete confirmation, so nothing goes without the owner's red confirm.
  */
+/** The equaliser's list of presets, as the sheet shows it. */
+internal object EqualiserRules {
+    // The name Android's equaliser gives its preset with every band at nought. It is not translated.
+    private const val DEVICE_FLAT = "Flat"
+
+    /**
+     * The device's presets below the sheet's own "Flat" row. The device has a preset of the same name and the same
+     * sound, and listing it gave two rows called Flat (seen on the owner's phone on 2026-12-03).
+     */
+    fun listed(presets: List<String>): List<String> = presets.filterNot { it.trim().equals(DEVICE_FLAT, ignoreCase = true) }
+}
+
 internal object AfterEndRules {
     /**
      * Whether this item may be offered for delete at all: a library file, not one opened from another app, and never

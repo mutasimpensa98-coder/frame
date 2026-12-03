@@ -556,7 +556,18 @@ The owner picked nine ideas from a survey of other players, and asked for update
 
 **Seen on the phone (1.0.123, installed over 1.0.122 by `fg.ps1 ship`)**: the app opened with no error in the log; Home shows the same hero, the same Continue watching card with its time left, and Recently added; Library lists the same titles; the Filters sheet opens with the genres and decades of the library, one genre narrowed the list to the one title that has it, and the button read "Filters · 1". The check stopped there because another app came to the front; `tools/ui.py` stopped by its guard.
 
-**Not seen on a phone**: everything else in this section. In order of risk: the install of an update by the app itself, the audio effects on this phone, the drag on the three reorder pages and on a playlist, the look of every new sheet, and Arabic.
+Seen in a second pass the same day, on the owner's word:
+- Clear all filters brings the whole Library back. Library ⋮ lists Playlists, Play all, Shuffle all and Save as a Home row.
+- Settings lists Home rows and, under Playback, After a video ends (on Nothing), Keep the volume boost, Even out loudness, Equaliser and Player buttons. The Home rows and Player buttons pages open with a handle on every row.
+- About › Updates: the automatic check had run at the first opening; Check now moved the time and said "You have the latest version" against the real GitHub reply.
+- Details has the Your rating button, and its sheet shows the ten numbers. No rating was set.
+- Player: ⋮ More lists Repeat and the buttons that are off. The equaliser turns on and lists the phone's presets; "Flat" showed twice, the sheet's own and the phone's, fixed in `EqualiserRules.listed`. With the video paused, a swipe past full volume turned the bar amber and read 200 %.
+- Playlists: Add to playlist from a file's long-press menu made a list, its page shows Play, Shuffle, remove and a handle; Play opened the player with Previous video and Next video beside the seek buttons; Delete playlist asked first. The test list was deleted.
+- No fatal error in the log through all of it. The media volume was put back where it was.
+
+Seen and not changed: the volume indicator is drawn behind the Skip recap pill when both are up.
+
+**Not seen on a phone**: the install of an update by the app itself, the boost being cleared by the volume keys or a headset, how the boost and the equaliser sound, the delete offer, HDR headroom, any drag on the new pages, shuffle, repeat and Up next in play, a saved Home row, and Arabic.
 
 ## This round: the order of the bar
 

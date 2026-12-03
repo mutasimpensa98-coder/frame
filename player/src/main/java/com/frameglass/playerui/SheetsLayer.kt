@@ -698,7 +698,7 @@ private fun EqualiserSheet(session: PlayerSession) {
         selected = choice == null,
         onClick = { session.saveEqualiser(null) },
     )
-    info.presets.forEach { name ->
+    EqualiserRules.listed(info.presets).forEach { name ->
         GlassRow(
             text = bidiIsolate(name),
             selected = choice?.isCustom == false && choice.preset == name,

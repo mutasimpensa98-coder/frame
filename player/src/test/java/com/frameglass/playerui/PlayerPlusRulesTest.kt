@@ -235,4 +235,12 @@ class PlayerPlusRulesTest {
         assertEquals(2f, HdrHeadroom.WITH_CONTROLS, 0f)
         assertEquals(0f, HdrHeadroom.NO_LIMIT, 0f)
     }
+
+    @Test
+    fun theDevicesOwnFlatPresetIsNotListedTwice() {
+        val device = listOf("Normal", "Classical", "Dance", "Flat", "Folk", "Heavy Metal", "Hip Hop", "Jazz", "Pop", "Rock")
+        assertEquals(device - "Flat", EqualiserRules.listed(device))
+        assertEquals(listOf("Normal"), EqualiserRules.listed(listOf("flat ", "Normal")))
+        assertEquals(emptyList<String>(), EqualiserRules.listed(emptyList()))
+    }
 }
