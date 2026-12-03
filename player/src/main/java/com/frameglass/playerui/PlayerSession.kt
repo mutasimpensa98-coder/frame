@@ -200,6 +200,9 @@ internal class PlayerSession(context: Context) {
     /** «بعد انتهاء الفيديو»: the owner answered the delete offer for this item, so it does not come again. */
     private var deleteAnswered = false
 
+    /** Closes the delete offer when nobody answers it. */
+    private var offerWait: Job? = null
+
     /** Where playback was when the delete offer on screen was raised, or null with no offer up. */
     private var deleteOfferAtMs: Long? = null
 
@@ -434,6 +437,7 @@ internal class PlayerSession(context: Context) {
         creditsMarked = false
         deleteAnswered = false
         deleteOfferAtMs = null
+        endOfferWait()
         lastTickMs = null
         second.clear()
         loopJob?.cancel()
@@ -678,11 +682,21 @@ internal class PlayerSession(context: Context) {
 
     /** [raisedAtMs] is where playback was when the offer came: the start of the credits, or the end of the video. */
     private fun showDeleteOffer(raisedAtMs: Long) {
+        // An offer the credits brought is still up at the true end: it keeps its own wait, and then the end goes on.
+        if (state.deleteOffer) return
         countdown?.cancel()
         state.next = null
         state.nextHint = false
         deleteOfferAtMs = raisedAtMs
+        state.deleteOfferUntil = SystemClock.elapsedRealtime() + DeleteOffer.SHOWN_MS
         state.deleteOffer = true
+        // Owner decision of 2026-12-03: the offer never halts playback. Unanswered, it goes as "Keep" does.
+        offerWait?.cancel()
+        offerWait = main.launch {
+            delay(DeleteOffer.SHOWN_MS)
+            offerWait = null
+            if (state.deleteOffer) keepFinished()
+        }
     }
 
     /**
@@ -691,12 +705,22 @@ internal class PlayerSession(context: Context) {
      */
     private fun withdrawDeleteOffer(positionMs: Long) {
         if (!state.deleteOffer || !DeleteOffer.withdrawnBySeek(deleteOfferAtMs, positionMs)) return
+        endOfferWait()
         state.deleteOffer = false
         deleteOfferAtMs = null
     }
 
-    /** "Keep": the offer goes, and the end goes on as it always did, with the next-episode card where there is one. */
+    private fun endOfferWait() {
+        offerWait?.cancel()
+        offerWait = null
+    }
+
+    /**
+     * "Keep", and the offer's wait running out: the offer goes, and the end goes on as it always did, with the
+     * next-episode card where there is one, auto-play after it, or closing when nothing follows.
+     */
     fun keepFinished() {
+        endOfferWait()
         deleteAnswered = true
         state.deleteOffer = false
         deleteOfferAtMs = null
@@ -709,6 +733,7 @@ internal class PlayerSession(context: Context) {
      * Nothing is deleted here. Null when the item cannot be offered.
      */
     fun answerDelete(): Pair<Long, String>? {
+        endOfferWait()
         deleteAnswered = true
         state.deleteOffer = false
         deleteOfferAtMs = null
@@ -2011,6 +2036,7 @@ internal class PlayerSession(context: Context) {
         player.clearMediaItems()
         engine.effects.release()
         state.equaliser = null
+        endOfferWait()
         state.deleteOffer = false
         state.item = null
         state.isPlaying = false

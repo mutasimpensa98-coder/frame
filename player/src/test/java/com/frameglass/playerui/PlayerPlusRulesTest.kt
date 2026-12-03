@@ -202,6 +202,31 @@ class PlayerPlusRulesTest {
     }
 
     @Test
+    fun theOfferWaitsAFewSecondsAndItsBarRunsDown() {
+        // Owner decision of 2026-12-03: about eight seconds, then it goes by itself.
+        assertEquals(8_000L, DeleteOffer.SHOWN_MS)
+        val until = 50_000L + DeleteOffer.SHOWN_MS
+        assertEquals(1f, DeleteOffer.fractionLeft(50_000L, until), 0f)
+        assertEquals(0.5f, DeleteOffer.fractionLeft(54_000L, until), 1e-6f)
+        assertEquals(0f, DeleteOffer.fractionLeft(until, until), 0f)
+        assertEquals(0f, DeleteOffer.fractionLeft(until + 9_000L, until), 0f)
+        assertEquals(2_000L, DeleteOffer.millisLeft(until - 2_000L, until))
+        // A clock that jumped back never shows more than the whole wait.
+        assertEquals(DeleteOffer.SHOWN_MS, DeleteOffer.millisLeft(0L, until))
+        assertEquals(1f, DeleteOffer.fractionLeft(0L, until), 0f)
+    }
+
+    @Test
+    fun anOfferNobodyAnsweredEndsAsKeepDoes() {
+        // The wait running out counts as "Keep": answered, so the end is the usual one and nothing is asked twice.
+        assertEquals(EndStep.USUAL, atEnd(AfterVideoEnds.OFFER_DELETE, answered = true))
+        assertEquals(EndStep.USUAL, atEnd(AfterVideoEnds.OFFER_DELETE, answered = true, hasNext = false))
+        // Which is the end the setting "Nothing" has: the next-episode card, or closing when nothing follows.
+        assertEquals(atEnd(AfterVideoEnds.NOTHING), atEnd(AfterVideoEnds.OFFER_DELETE, answered = true))
+        assertEquals(atEnd(AfterVideoEnds.NOTHING, hasNext = false), atEnd(AfterVideoEnds.OFFER_DELETE, answered = true, hasNext = false))
+    }
+
+    @Test
     fun hdrHeadroomIsLowUnderControlsAndFreeAlone() {
         assertEquals(HdrHeadroom.WITH_CONTROLS, HdrHeadroom.choose(isHdr = true, overlayShown = true))
         assertEquals(HdrHeadroom.NO_LIMIT, HdrHeadroom.choose(isHdr = true, overlayShown = false))

@@ -123,6 +123,9 @@ internal class PlayerState {
     /** The card that asks whether to delete the file just finished («بعد انتهاء الفيديو»). */
     var deleteOffer by mutableStateOf(false)
 
+    /** When the offer goes by itself, on the elapsed realtime clock, for the card's shrinking bar. */
+    var deleteOfferUntil by mutableLongStateOf(0L)
+
     /** The equaliser as the device has it now, or null while it is off. */
     var equaliser by mutableStateOf<EqualiserInfo?>(null)
 

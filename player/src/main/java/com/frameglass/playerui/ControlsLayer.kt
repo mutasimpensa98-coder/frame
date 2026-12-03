@@ -1,7 +1,10 @@
 package com.frameglass.playerui
 
+import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absoluteOffset
@@ -27,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemGestures
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -1113,11 +1118,25 @@ private fun NextEpisodeCard(session: PlayerSession, card: NextCard) {
 @Composable
 private fun DeleteOfferCard(session: PlayerSession, actions: PlayerActions) {
     val item = session.state.item
+    // Owner decision of 2026-12-03: the card waits a few seconds and goes by itself, and this bar shows how long is
+    // left. It is read while drawing, so the countdown recomposes nothing.
+    val until = session.state.deleteOfferUntil
+    val left = remember(until) { Animatable(DeleteOffer.fractionLeft(SystemClock.elapsedRealtime(), until)) }
+    LaunchedEffect(until) {
+        val millis = DeleteOffer.millisLeft(SystemClock.elapsedRealtime(), until).toInt()
+        left.animateTo(0f, tween(millis, easing = LinearEasing))
+    }
     GlassSurface(GlassKind.Control, FrameShapes.Card, modifier = Modifier.widthIn(max = NextCardWidth), blur = false) {
         Column(
-            Modifier.padding(FrameSpacing.S16),
+            // As wide as its widest line, so the bar spans the card and does not stretch it.
+            Modifier.width(IntrinsicSize.Max).padding(FrameSpacing.S16),
             verticalArrangement = Arrangement.spacedBy(FrameSpacing.S8),
         ) {
+            Canvas(Modifier.fillMaxWidth().height(RailThin)) {
+                val radius = CornerRadius(size.height / 2f)
+                drawRoundRect(FrameColors.OnMedia.copy(alpha = EmptyTrack), cornerRadius = radius)
+                drawRoundRect(FrameColors.OnMedia, size = Size(size.width * left.value, size.height), cornerRadius = radius)
+            }
             Text(stringResource(R.string.player_delete_offer), style = FrameType.Label, color = FrameColors.OnMedia)
             item?.let {
                 Text(

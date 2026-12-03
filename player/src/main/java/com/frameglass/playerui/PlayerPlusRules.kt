@@ -150,6 +150,18 @@ internal object DeleteOffer {
      * offer may come again when playback gets there again.
      */
     fun withdrawnBySeek(raisedAtMs: Long?, positionMs: Long): Boolean = raisedAtMs != null && positionMs < raisedAtMs
+
+    /**
+     * How long the offer waits for an answer (owner decision of 2026-12-03). It must not halt playback: with no
+     * answer in this time it goes, as "Keep" does, and the end carries on exactly as with the setting on "Nothing".
+     */
+    const val SHOWN_MS = 8_000L
+
+    /** What is left of the wait at [nowMs], when it runs out at [untilMs]. Both on the same clock. */
+    fun millisLeft(nowMs: Long, untilMs: Long): Long = (untilMs - nowMs).coerceIn(0L, SHOWN_MS)
+
+    /** The length of the card's shrinking bar: 1 when the offer comes, 0 when it goes. */
+    fun fractionLeft(nowMs: Long, untilMs: Long): Float = millisLeft(nowMs, untilMs) / SHOWN_MS.toFloat()
 }
 
 /**
