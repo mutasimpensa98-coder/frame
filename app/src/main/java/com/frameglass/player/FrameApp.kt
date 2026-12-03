@@ -16,6 +16,7 @@ import com.frameglass.data.FrameData
 import com.frameglass.data.api.AppLocale
 import com.frameglass.data.api.FrameServices
 import com.frameglass.data.api.FrameServicesOwner
+import com.frameglass.data.api.updates
 import com.frameglass.net.Net
 import com.frameglass.player.model.UiModel
 import com.frameglass.player.model.decodesArt
@@ -47,7 +48,13 @@ class FrameApp : Application(), FrameServicesOwner, SingletonImageLoader.Factory
         super.onCreate()
         AppLocale.applyDefaults(this)
         services = FrameData.create(this)
-        registerActivityLifecycleCallbacks(CatchUpOnOpen { services.library.startCatchUp() })
+        registerActivityLifecycleCallbacks(
+            CatchUpOnOpen {
+                services.library.startCatchUp()
+                // At most once a day, and only while its switch is on (owner request of 2026-11-29).
+                services.updates.checkIfDue()
+            },
+        )
         // Launcher shortcuts and the widget follow progress and the library, after each quiet moment.
         QuickResume.start(this, services.library, CoroutineScope(SupervisorJob() + Dispatchers.Default))
     }

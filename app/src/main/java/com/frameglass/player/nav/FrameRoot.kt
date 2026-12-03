@@ -61,6 +61,7 @@ import com.frameglass.player.settings.LibrarySettingsScreen
 import com.frameglass.player.settings.OnlineSettingsScreen
 import com.frameglass.player.settings.PlaybackSettingsScreen
 import com.frameglass.player.settings.SubtitleSettingsScreen
+import com.frameglass.player.settings.UpdateSheet
 import com.frameglass.player.ui.ArtUnderBars
 import com.frameglass.player.ui.CardMenuHost
 import com.frameglass.player.ui.LocalArtUnderBars
@@ -256,6 +257,7 @@ internal fun FrameRoot(link: Route? = null, onLinkOpened: () -> Unit = {}) {
                 DeleteSheet()
                 MoveSheet()
                 VaultDeleteSheet()
+                UpdateSheet()
             }
         }
     }
