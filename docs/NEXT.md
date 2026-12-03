@@ -1,6 +1,6 @@
 # Next
 
-Updated 2026-12-03: the batch of 2026-11-29 is on `main` and not on the phone (see `STATUS.md`, "This round: the batch of 2026-11-29"). Items 253 to 270 of section 2. Not pushed, not published: the newest GitHub release is 1.0.122. The update from inside the app can only be tried once a release newer than the installed build exists.
+Updated 2026-12-03: the batch of 2026-11-29 is on `main` and on the phone as 1.0.123, where the library came through the database upgrade (see `STATUS.md`, "This round: the batch of 2026-11-29"). Items 253 to 270 of section 2. Not pushed, not published: the newest GitHub release is 1.0.122. The update from inside the app can only be tried once a release newer than the installed build exists.
 
 Updated 2026-11-29: the owner asked to order the bar's sections from Settings. Built, on the phone as 1.0.122 and published (see `STATUS.md`, "This round: the order of the bar"). Items 250 to 252 of section 2.
 

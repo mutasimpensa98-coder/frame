@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-03, after the batch the owner chose on 2026-11-29 was built, merged into `main` and reviewed: playlists with shuffle and repeat, the player's buttons, volume boost and equaliser, what happens after a video ends, HDR headroom, the owner's own rating, Home rows, Library filters, and updates from inside the app. Database schema 8. Not installed and not seen on a phone when this was written. See "This round: the batch of 2026-11-29".
+Updated 2026-12-03, after the batch the owner chose on 2026-11-29 was built, merged into `main` and reviewed: playlists with shuffle and repeat, the player's buttons, volume boost and equaliser, what happens after a video ends, HDR headroom, the owner's own rating, Home rows, Library filters, and updates from inside the app. Database schema 8. On the phone as 1.0.123 since 2026-12-03: the installed library came through the upgrade from schema 6 to 8, and the Library filter sheet was seen working; the rest is not yet seen. See "This round: the batch of 2026-11-29".
 
 Updated 2026-11-29, after the owner asked to set the order of the bar's sections from Settings. Built, on the phone as 1.0.122, and published on the owner's word: Settings › Bar sections has a drag handle on each row. See "This round: the order of the bar".
 
@@ -554,7 +554,9 @@ The owner picked nine ideas from a survey of other players, and asked for update
 - A release whose tag does not match the versionCode inside its APK loops on "not newer". Only a publishing mistake makes one; `fg.ps1` names both from the same number.
 - Headset and notification next/previous do not move a playlist queue, and a queue is lost when the app is killed.
 
-**Not seen on a phone**: everything in this section. In order of risk: the upgrade of the installed database from 6 to 8, the install of an update by the app itself, the audio effects on this phone, the drag on the three reorder pages and on a playlist, the look of every new sheet, and Arabic.
+**Seen on the phone (1.0.123, installed over 1.0.122 by `fg.ps1 ship`)**: the app opened with no error in the log; Home shows the same hero, the same Continue watching card with its time left, and Recently added; Library lists the same titles; the Filters sheet opens with the genres and decades of the library, one genre narrowed the list to the one title that has it, and the button read "Filters · 1". The check stopped there because another app came to the front; `tools/ui.py` stopped by its guard.
+
+**Not seen on a phone**: everything else in this section. In order of risk: the install of an update by the app itself, the audio effects on this phone, the drag on the three reorder pages and on a playlist, the look of every new sheet, and Arabic.
 
 ## This round: the order of the bar
 
