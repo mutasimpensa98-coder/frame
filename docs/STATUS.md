@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-05, after the owner sent a reference picture and asked for gradients of several colours and colours that react to what is on show. Storyboard approved, built, and on the phone as 1.0.126: five gradient themes, a background made of two colours of the cover on show, and a glow on the key controls. Database schema 9. Not published. See "This round: gradients, cover colours and glow".
+Updated 2026-12-05, after the owner sent a reference picture and asked for gradients of several colours and colours that react to what is on show. Storyboard approved, built, and on the phone as 1.0.126: five gradient themes, a background made of two colours of the cover on show, and a glow on the key controls. Database schema 9. Published as 1.0.126 on the owner's word. See "This round: gradients, cover colours and glow".
 
 Updated 2026-12-03, after the batch the owner chose on 2026-11-29 was built, merged into `main` and reviewed: playlists with shuffle and repeat, the player's buttons, volume boost and equaliser, what happens after a video ends, HDR headroom, the owner's own rating, Home rows, Library filters, and updates from inside the app. Database schema 8. Published as 1.0.124 on 2026-12-03 on the owner's word. On the phone since the same day (1.0.123, then 1.0.124): the installed library came through the upgrade from schema 6 to 8, and the Library filter sheet was seen working; the rest is not yet seen. See "This round: the batch of 2026-11-29".
 
