@@ -1,5 +1,7 @@
 # Next
 
+Updated 2026-12-05: gradients, cover colours and glow are on `main` and on the phone as 1.0.126 (see `STATUS.md`, "This round: gradients, cover colours and glow"). Items 271 to 277 of section 2. Not pushed, not published: the newest GitHub release is 1.0.124, so publishing this one is also the first real test of the update from inside the app on a phone that still runs 1.0.124. One decision for the owner: series pages are held darker than film pages by the contrast rule; to make them as strong, the selected season chip and picked rows need a solid fill there.
+
 Updated 2026-12-03: the batch of 2026-11-29 is on `main` and on the phone as 1.0.123, where the library came through the database upgrade (see `STATUS.md`, "This round: the batch of 2026-11-29"). Items 253 to 270 of section 2. Published on the owner's word as 1.0.124, the newest GitHub release (1.0.123 was a phone build only). The update from inside the app can be tried with the next release: a phone on 1.0.124 should be told of it and install it.
 
 Updated 2026-11-29: the owner asked to order the bar's sections from Settings. Built, on the phone as 1.0.122 and published (see `STATUS.md`, "This round: the order of the bar"). Items 250 to 252 of section 2.
@@ -403,6 +405,13 @@ Android 11 و12 (فرع `android10`، تنازل 2026-11-19). هذه للشخص 
 268. «تشغيل» ثم «التالي» و«السابق» في المشغل، و«عشوائي»: هل التنقل صحيح، و«التالي في القائمة» يعرض الباقي؟
 269. شغّل زر «تكرار» من أزرار المشغل: هل «تكرار واحد» يعيد نفس الفيديو، و«تكرار الكل» يرجع لأول القائمة؟
 270. هل كل الصفحات والنوافذ الجديدة مرتبة بالعربي؟
+271. الإعدادات ← المظهر ← «ثيمات تدرج جاهزة»: جرّب الخمسة. هل في واحد منهم أغمق أو أفتح من اللي تبيه، وهل النص واضح في كل الصفحات؟
+272. شغّل «ألوان تتبع الغلاف» وقلّب الواجهة في الرئيسية ببطء: هل الخلفية تحت الغلاف تتحول مع إصبعك من ألوان غلاف لألوان الثاني؟
+273. افتح صفحة فيلم وصفحة مسلسل: هل لون الخلفية واضح في الفيلم، وهل الأهدأ في المسلسل مقبول عندك أو تبيه أقوى؟
+274. هل التوهج حول زر التشغيل وكبسولة الشريط والشريحة المختارة بالقوة المناسبة؟ والمفتاح «توهج» يطفيه؟
+275. شغّل توفير الطاقة: هل التدرج يرجع لون ثابت والتوهج يختفي، والتطبيق يبقى سلس؟
+276. جرّب ثيم تدرج مع «ألوان تتبع الغلاف» مع بعض، وجرّب الواجهة العربية: هل كل شي مرتب؟
+277. في صفحة العنوان: هل زر الحفظ الدائري جنب النجمة واضح إنه «حفظ»؟
 
 ## 3. Watch for on the phone
 

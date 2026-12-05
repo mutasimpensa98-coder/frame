@@ -1,5 +1,7 @@
 # Status
 
+Updated 2026-12-05, after the owner sent a reference picture and asked for gradients of several colours and colours that react to what is on show. Storyboard approved, built, and on the phone as 1.0.126: five gradient themes, a background made of two colours of the cover on show, and a glow on the key controls. Database schema 9. Not published. See "This round: gradients, cover colours and glow".
+
 Updated 2026-12-03, after the batch the owner chose on 2026-11-29 was built, merged into `main` and reviewed: playlists with shuffle and repeat, the player's buttons, volume boost and equaliser, what happens after a video ends, HDR headroom, the owner's own rating, Home rows, Library filters, and updates from inside the app. Database schema 8. Published as 1.0.124 on 2026-12-03 on the owner's word. On the phone since the same day (1.0.123, then 1.0.124): the installed library came through the upgrade from schema 6 to 8, and the Library filter sheet was seen working; the rest is not yet seen. See "This round: the batch of 2026-11-29".
 
 Updated 2026-11-29, after the owner asked to set the order of the bar's sections from Settings. Built, on the phone as 1.0.122, and published on the owner's word: Settings › Bar sections has a drag handle on each row. See "This round: the order of the bar".
@@ -518,6 +520,34 @@ The owner asked for a Continue watching widget and launcher shortcuts (waiver of
 Schema 5: `Title` gains `seriesStatus`, `nextAirDate`, `nextSeason`, `nextEpisode` and `trailerKey`, all nullable, through `STATEMENTS_4_5` and `MIGRATION_4_5`, registered in `FrameDb.open`. `MigrationSchemaTest` holds them against the exported `5.json`, and `tools/check_update.py` passes. The F-M11 purge clears them with the other TMDB fields. The backup format carries no TMDB text, so it is unchanged. A swipe to refresh refetches every TMDB title fetched more than 10 minutes before, which fills these fields for titles already in the library, and also every series whose announced date has passed. The TMDB details call now appends `videos` and sends `include_video_language`.
 
 `Api.kt` gained `TitleDetail.upcoming`, `TitleDetail.trailerKey`, `ContinueItem.upcoming`, `UpcomingEpisode`, `ResumeEntry`, `PickOption`, and `LibraryRepository.quickResume()`, `resumeChanges` and `tonightPool`, all with defaults.
+
+## This round: gradients, cover colours and glow
+
+Owner request of 2026-12-05, with a reference picture of a purple music app. Three proposals were drawn as a storyboard (`D:\FrameGlass\storyboards\gradient-colours\board.png`, built by `make_board.py` there) and the owner said to build all three. Built on branch `colours` and merged into `main`.
+
+**Five ready gradient themes** (Settings › Appearance › Ready gradient themes): Indigo, Sunset, Ocean, Emerald, Aurora. A theme can now have a backdrop: a linear run of three stops and two radial glows (`FramePalette.backdrop`). A page paints its background with `Modifier.frameCanvas()` (`glass/FrameCanvas.kt`), which draws the flat canvas of the eight older themes or the backdrop, and the flat canvas in power saving. `FrameCanvasRoot` makes the backdrop a glass source, so the bars blur it. Cards and chips are light washes over the backdrop; `solidCard` and `solidElevated` are the opaque twins for the few places that need one. Where art met the canvas by a painted veil it now dissolves by an alpha mask (`dissolveIntoPage`).
+
+All five are darker than the storyboard, by one factor each with the hue kept: on the sketch's bright corners white text measured 3.2 to 4.8 to 1. The brightest point of any backdrop is CIE L*33. `ThemeContrastTest` samples every backdrop on a grid, alone and under the card and chip washes, and holds every text colour to the same rule as the flat themes.
+
+**Colours follow the cover** (the old "Cover tint" switch: same key `coverTint`, same stored value, new label and hint). Each title now stores a second colour of its cover (`Title.secondColor`, schema 9, one nullable column; chosen from the same Palette as the dominant colour: the swatch furthest in hue with at least 4 % of the picture and 30 degrees apart, otherwise a 40 degree neighbour is drawn). Titles from before get theirs in one background pass after the update (`CatchUp.fillSecondColours`).
+
+With the switch on, the page background of Home and of Details is made of the two colours of the title on show (`Modifier.coverCanvas`, `CoverPlace`): the first as a light centred at 70 % of the width and 53 % of the height on Home (47 % on Details) that is gone at 90 % of the height, the second centred at 5 % and 85 %. They are fixed to the screen and do not scroll with the list. On Home they are read from the hero pager's position at draw time and blended by its fraction, so they change with the swipe. On a gradient theme they take the place of the theme's own two glows on these pages.
+
+The first build of this drew the lights behind the hero, where the art covers them: on the phone nothing showed. The storyboard had drawn the hero as a card; the real hero covers the top half of the screen. Fixed the same day (1.0.126).
+
+The colour drawn is the lightest of the cover's hue that still carries the page's text, so a yellow cover draws dark olive and a navy one is lifted to the same level as a sky blue one. A series page carries the selected season chip and picked rows, and the rule holds it darker than Home and film pages (about L*17 on Midnight against L*31).
+
+**Glow** (new switch, key `glow`, on by default, written only when off): a rim and a soft halo of the accent fill around the primary pill, the tab bar's pill and the selected filter chip (`Modifier.accentGlow` in :glass). Off on light themes, in power saving and in the player.
+
+**Details action row**: since the rating star was added, Save was cut to "+ …" on this phone. `ActionRowRule` now gives Save its full label when there is room and makes it a round icon button when there is not. Never an ellipsis.
+
+**Checks**: 2,013 unit tests run, 2,012 passed, 0 failed, 1 skipped. `tools/check_update.py` passed: 8 steps, 28 tables, 21 saved rows kept. Release build with no warnings.
+
+**Seen on the phone** (1.0.125, then 1.0.126, both installed in place by `fg.ps1 ship`): the library came through schema 9 with no error in the log. Indigo on Home, Library, Folders, Settings, Appearance and Details: the gradient shows, cards are glass, the bars blur it, and a contrast-stretched crop of an empty stretch shows no banding. The glow shows on the Play pill, the tab pill and the selected chip, and is not clipped. With cover colours on, on Midnight: Home under a magenta cover reads magenta below the hero, under an orange one warm brown; a film's page under a blue cover reads blue, also after scrolling; a series page is a dark navy, subtle. Save is a round button beside the star. A slow swipe from Home to Folders shows Home's tinted page slide out beside the plain page of Folders, each with its own background.
+
+**Not seen on a phone**: cover colours on a gradient theme, the other four gradient themes on real pages, light themes, Arabic, power saving, the cost of the hero swipe, and a backup made by this build.
+
+**Known**: a backup written by this build is refused by an older build, and schema 9 cannot be opened by one, as before.
 
 ## This round: the batch of 2026-11-29
 
