@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -49,10 +48,9 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material.icons.rounded.Theaters
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.graphics.graphicsLayer
-import com.frameglass.glass.CoverColours
+import com.frameglass.glass.CoverPlace
+import com.frameglass.glass.coverCanvas
 import com.frameglass.glass.coverColoursShown
-import com.frameglass.glass.coverLights
 import com.frameglass.glass.dissolveIntoPage
 import com.frameglass.glass.frameCanvas
 import com.frameglass.glass.pillWidth
@@ -208,28 +206,20 @@ private val StageVeil = arrayOf(0.55f to 0f, 0.8f to 0.9f, 1f to 1f)
 private val LightStageVeil = arrayOf(0.55f to 0f, 0.8f to 0.94f, 1f to 1f)
 
 /**
- * "Colours follow the cover" behind Details: the two lights of this title's cover, under the whole list. They
- * come in with a short fade once the title is known, go up with the list, and are gone by the time the art has
- * left the screen.
+ * "Colours follow the cover" on Details: the background of the page is made of the two lights of this title's
+ * cover. They come in with a short fade once the title is known, and are fixed to the screen: the art is
+ * full-bleed and would hide them, and the text under it is where the page shows.
  */
 @Composable
-private fun DetailLights(detail: TitleDetail?, list: LazyListState, artPx: Float) {
-    val lights = rememberCoverLights(detail?.dominantColor, detail?.secondColor)
+private fun DetailLights(detail: TitleDetail?) {
+    // A series has the season chips on its page, which hold the lights a little lower than a film's page does.
+    val place = if (detail?.seasons.isNullOrEmpty()) CoverPlace.Details else CoverPlace.Seasons
+    val lights = rememberCoverLights(detail?.dominantColor, detail?.secondColor, place)
     val shown = remember { Animatable(0f) }
     LaunchedEffect(lights != null) {
         if (lights != null) shown.animateTo(1f, tween(FrameMotion.TintMillis))
     }
-    Box(
-        Modifier
-            .fillMaxSize()
-            .graphicsLayer { translationY = -CoverColours.scrolledAway(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset) }
-            .coverLights(
-                strength = {
-                    shown.value * CoverColours.scrollStrength(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset, artPx)
-                },
-                lights = { lights },
-            ),
-    )
+    Box(Modifier.fillMaxSize().coverCanvas(place, strength = { shown.value }) { lights })
 }
 
 private val CreditJobs = mapOf(
@@ -317,8 +307,8 @@ internal fun DetailsScreen(route: Route.Details) {
             },
         ) {
             GlassSource(Modifier.fillMaxSize()) {
-                // Inside the source, so the bars blur the colours with everything else under them.
-                if (coverColoursShown()) DetailLights(current, list, artPx)
+                // The page's own background, fixed under the list. Inside the source, so the bars blur it too.
+                if (coverColoursShown()) DetailLights(current)
                 LazyColumn(
                     state = list,
                     modifier = Modifier.fillMaxSize(),

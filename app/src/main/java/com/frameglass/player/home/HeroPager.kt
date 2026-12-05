@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material.icons.Icons
@@ -37,10 +36,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -57,6 +54,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.frameglass.data.api.HeroItem
 import com.frameglass.glass.CoverColours
 import com.frameglass.glass.CoverImage
+import com.frameglass.glass.CoverPlace
 import com.frameglass.glass.EffectsLevel
 import com.frameglass.glass.FrameColors
 import com.frameglass.glass.FrameMotion
@@ -67,8 +65,8 @@ import com.frameglass.glass.FrameType
 import com.frameglass.glass.PosterWash
 import com.frameglass.glass.StagePoster
 import com.frameglass.glass.WhitePill
+import com.frameglass.glass.coverCanvas
 import com.frameglass.glass.coverGlow
-import com.frameglass.glass.coverLights
 import com.frameglass.glass.dissolveIntoPage
 import com.frameglass.glass.rememberEffectsLevel
 import com.frameglass.glass.rememberPortrait
@@ -110,27 +108,22 @@ private val LightHeroVeil = arrayOf(0.3f to 0f, 0.5f to 0.72f, 0.7f to 0.94f, 1f
 private val StageVeil = arrayOf(0.38f to 0f, 0.6f to 0.9f, 1f to 1f)
 
 /**
- * "Colours follow the cover" behind the top of Home: the two lights of the cover in view, under the whole list.
+ * "Colours follow the cover" on Home: the background of the page is made of the two lights of the cover in view.
  * They are drawn from where [pager] stands at that moment, so a swipe carries the colours from one cover to the
- * next with the finger, and the hero changing by itself does the same. They belong to the top of the page: they
- * go up with the list and are gone by the time the hero has left the screen.
+ * next with the finger, and the hero changing by itself does the same. They are fixed to the screen and do not go
+ * with the list: the hero is full-bleed and would hide them, and the rows under it are where the page shows, so
+ * the page keeps the mood of the title on show however far the rows are scrolled (phone check of 2026-12-05).
  */
 @Composable
-internal fun HeroLights(heroes: List<HeroItem>, pager: PagerState, list: LazyListState, heroHeight: Dp) {
+internal fun HeroLights(heroes: List<HeroItem>, pager: PagerState) {
     val colors = FrameTheme.colors
     val lights = remember(heroes, colors) {
-        heroes.map { CoverColours.lights(it.dominantColor, it.secondColor, colors) }
+        heroes.map { CoverColours.lights(it.dominantColor, it.secondColor, colors, CoverPlace.Home) }
     }
-    val heroPx = with(LocalDensity.current) { heroHeight.toPx() }
     Box(
         Modifier
             .fillMaxSize()
-            // The hero is the first item of the list, so its scroll offset is how far the top of the page has gone.
-            .graphicsLayer { translationY = -CoverColours.scrolledAway(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset) }
-            .coverLights(
-                strength = { CoverColours.scrollStrength(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset, heroPx) },
-                lights = { CoverColours.at(lights, pager.currentPage + pager.currentPageOffsetFraction) },
-            ),
+            .coverCanvas(CoverPlace.Home) { CoverColours.at(lights, pager.currentPage + pager.currentPageOffsetFraction) },
     )
 }
 
