@@ -196,7 +196,7 @@ private fun fading(target: FramePalette, animate: Boolean): FramePalette {
  * With no arguments it is the dark look, which is also what the player keeps in every theme. [look] is the
  * owner's theme and accent. A change of it fades in over [FrameMotion.TintMillis] without recreating anything,
  * unless [animate] is off or the phone is in degraded mode (brief 7.9), where it is a plain cut. [coverColours]
- * is the "Colours follow the cover" switch: with it the pages draw the two lights of a cover ([coverLights]) in
+ * is the "Colours follow the cover" switch: with it the pages draw the two lights of a cover ([coverCanvas]) in
  * place of the one [coverGlow]. [glow] is the "Glow" switch ([accentGlow]). The player passes neither, so the
  * video is never tinted and nothing over it glows.
  */

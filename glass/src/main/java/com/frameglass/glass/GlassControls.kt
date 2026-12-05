@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -40,12 +41,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 private val PillHeight = FrameSpacing.S48
 private val PillIconSize = 24.dp
+private val PillSidePadding = FrameSpacing.S24
+private val PillIconGap = FrameSpacing.S8
 private val ChipMinHeight = 36.dp
 private val DropdownMinHeight = 40.dp
 private val DropdownShape = RoundedCornerShape(12.dp)
@@ -102,14 +106,31 @@ fun OutlinePill(
     }
 }
 
+/**
+ * The width a [WhitePill] or an [OutlinePill] needs to show [text] whole, with an icon or without. A pill never
+ * wraps, so one that is given less cuts its label short: a row that cannot give a pill this much should change
+ * what it shows instead.
+ */
+@Composable
+fun pillWidth(text: String, icon: Boolean): Dp {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(text, icon, measurer, density) {
+        val label = measurer.measure(bidiIsolate(text), PillLabel, maxLines = 1).size.width
+        // A whole pixel more than the text measures, so rounding in the row never costs the last letter.
+        val textWidth = with(density) { (label + 1).toDp() }
+        textWidth + PillSidePadding * 2 + if (icon) PillIconSize + PillIconGap else 0.dp
+    }
+}
+
 @Composable
 private fun PillContent(text: String, icon: ImageVector?, color: Color, modifier: Modifier) {
     Row(
         modifier = modifier
             .heightIn(min = PillHeight)
-            .padding(horizontal = FrameSpacing.S24, vertical = FrameSpacing.S8),
+            .padding(horizontal = PillSidePadding, vertical = FrameSpacing.S8),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(FrameSpacing.S8, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(PillIconGap, Alignment.CenterHorizontally),
     ) {
         if (icon != null) {
             Icon(icon, null, Modifier.size(PillIconSize), tint = color)

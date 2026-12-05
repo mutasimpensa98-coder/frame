@@ -16,45 +16,35 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 
-// Where the two lights of a cover sit on the page, as shares of it, after the storyboard of 2026-12-05: the first
-// from the top, right of the middle, gone by two thirds of the height; the second lower, from the left edge.
-// Like the backdrop of a gradient theme they are art, and do not mirror with the language.
-private const val FirstCenterX = 0.70f
-private const val FirstCenterY = 0f
-private const val FirstRadiusX = 0.68f
-private const val FirstRadiusY = 0.66f
-private const val SecondCenterX = 0f
-private const val SecondCenterY = 0.58f
-private const val SecondRadiusX = 0.58f
-private const val SecondRadiusY = 0.33f
+private val Whole: () -> Float = { 1f }
 
 /**
- * True where pages draw [coverLights]: "Colours follow the cover" is on and the phone is not saving power. Where
- * it is false a page draws what the switch always drew when off, the one soft [coverGlow].
+ * True where pages draw the lights of a cover ([coverCanvas]): "Colours follow the cover" is on and the phone is
+ * not saving power. Where it is false a page draws what the switch always drew when off, the one soft [coverGlow].
  */
 @Composable
 fun coverColoursShown(): Boolean = LocalCoverColours.current && rememberEffectsLevel() == EffectsLevel.Full
 
-/** The lights of a cover with these stored colours on the theme in force, worked out once per cover and theme. */
+/** The lights of a cover with these stored colours on the theme in force, for [place], worked out once per cover and theme. */
 @Composable
-fun rememberCoverLights(dominant: Int?, second: Int?): CoverLights? {
+fun rememberCoverLights(dominant: Int?, second: Int?, place: CoverPlace): CoverLights? {
     val colors = FrameTheme.colors
-    return remember(dominant, second, colors) { CoverColours.lights(dominant, second, colors) }
+    return remember(dominant, second, colors, place) { CoverColours.lights(dominant, second, colors, place) }
 }
 
 // One light of a cover, as a brush that is made again only when its colour changes: a pager between two covers
-// changes it every frame of a swipe, and a page at rest never does.
-private class LightBrush(
-    private val center: Offset,
-    private val radius: Float,
-    private val stretch: Float,
-) {
+// changes it every frame of a swipe, and a page at rest never does. [shape] says where it sits and how far it goes.
+private class LightBrush(shape: BackdropGlow, size: Size) {
+    private val center = Offset(shape.centerX * size.width, shape.centerY * size.height)
+    private val radius = shape.radiusX * size.width
+    private val stretch = shape.radiusY * size.height / radius
     private var colour = Color.Unspecified
     private var brush: Brush? = null
 
     fun of(color: Color): Brush? {
         if (color.alpha <= 0f) return null
         if (color != colour || brush == null) {
+            // A round light, stretched down the page into the oval it is, clear at its edge in its own colour.
             val shader = RadialGradientShader(center, radius, listOf(color, color.copy(alpha = 0f)))
             shader.setLocalMatrix(Matrix().apply { setScale(1f, stretch, center.x, center.y) })
             brush = ShaderBrush(shader)
@@ -64,35 +54,40 @@ private class LightBrush(
     }
 }
 
-private class CoverLightsPaint(size: Size) {
-    private val first = LightBrush(
-        center = Offset(FirstCenterX * size.width, FirstCenterY * size.height),
-        radius = FirstRadiusX * size.width,
-        stretch = FirstRadiusY * size.height / (FirstRadiusX * size.width),
-    )
-    private val second = LightBrush(
-        center = Offset(SecondCenterX * size.width, SecondCenterY * size.height),
-        radius = SecondRadiusX * size.width,
-        stretch = SecondRadiusY * size.height / (SecondRadiusX * size.width),
-    )
+// The page of a cover at one size: the run of a gradient theme without the theme's own lights, and the two lights
+// of the cover. It follows CoverColours.pageAt, which is what the contrast tests read.
+private class CoverCanvasPaint(place: CoverPlace, backdrop: FrameBackdrop?, size: Size) {
+    private val run = backdrop?.let { BackdropPaint(it, size) }
+    private val first = LightBrush(place.first(Color.Transparent), size)
+    private val second = LightBrush(place.second(Color.Transparent), size)
 
     fun draw(scope: DrawScope, lights: CoverLights, strength: Float) = with(scope) {
+        // The lights take the place of the theme's own two, as far as a cover is there at all.
+        run?.drawRun(this, strength * lights.presence.coerceIn(0f, 1f))
         first.of(lights.first)?.let { drawRect(it, alpha = strength) }
         second.of(lights.second)?.let { drawRect(it, alpha = strength) }
     }
 }
 
 /**
- * Draws the two lights of a cover over the background of a page, on a layout the size of the screen. Both
- * [lights] and [strength] are read while drawing, so a pager can carry the colours from one cover to the next
- * with the finger, and a list can take them away as it scrolls, with no recomposition and nothing restarted.
+ * The background of a page whose colours follow a cover: over what [frameCanvas] painted, the two lights of the
+ * cover at [place], fixed to the screen, so the page keeps the mood of the title on show while its list scrolls.
+ * On a gradient theme they replace the theme's own two lights on this page, and its run of colours stays. Put it
+ * on a layout the size of the screen, under the list and inside the glass source, so the bars blur it too.
+ *
+ * Both [lights] and [strength] are read while drawing: a pager carries the colours from one cover to the next
+ * with the finger, and a page fades them in, with no recomposition and nothing restarted.
  */
-fun Modifier.coverLights(strength: () -> Float = { 1f }, lights: () -> CoverLights?): Modifier = drawWithCache {
-    val paint = if (size.isEmpty()) null else CoverLightsPaint(size)
-    onDrawBehind {
-        val shown = lights()
-        val alpha = strength().coerceIn(0f, 1f)
-        if (paint != null && shown != null && alpha > 0f) paint.draw(this, shown, alpha)
+@Composable
+fun Modifier.coverCanvas(place: CoverPlace, strength: () -> Float = Whole, lights: () -> CoverLights?): Modifier {
+    val backdrop = FrameTheme.colors.backdrop
+    return drawWithCache {
+        val paint = if (size.isEmpty()) null else CoverCanvasPaint(place, backdrop, size)
+        onDrawBehind {
+            val shown = lights()
+            val alpha = strength().coerceIn(0f, 1f)
+            if (paint != null && shown != null && alpha > 0f) paint.draw(this, shown, alpha)
+        }
     }
 }
 

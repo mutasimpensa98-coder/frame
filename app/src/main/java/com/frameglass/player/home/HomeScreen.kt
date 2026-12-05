@@ -339,8 +339,8 @@ private fun HomeList(feed: HomeFeed, settings: AppSettings, cardWidth: Dp, heroH
     ArtUnderStatusBar(overArt && feed.heroes.isNotEmpty())
     RefreshBox(indicatorTop = statusInset() + FrameSpacing.S8, Modifier.fillMaxSize()) {
         GlassSource(Modifier.fillMaxSize()) {
-            // Inside the source, so the bars blur the colours with everything else under them.
-            if (feed.heroes.isNotEmpty() && coverColoursShown()) HeroLights(feed.heroes, heroPager, list, heroHeight)
+            // The page's own background, fixed under the list. Inside the source, so the bars blur it too.
+            if (feed.heroes.isNotEmpty() && coverColoursShown()) HeroLights(feed.heroes, heroPager)
             LazyColumn(
                 state = list,
                 modifier = Modifier.fillMaxSize(),

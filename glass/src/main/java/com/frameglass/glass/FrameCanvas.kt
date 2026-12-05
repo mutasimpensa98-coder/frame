@@ -50,6 +50,11 @@ internal class BackdropPaint(backdrop: FrameBackdrop, size: Size) {
         drawRect(base, alpha = alpha)
         glows.forEach { drawRect(it, alpha = alpha) }
     }
+
+    /** The run of colours alone, without the lights: the ground of a page that has the lights of a cover instead. */
+    fun drawRun(scope: DrawScope, alpha: Float) = with(scope) {
+        if (alpha > 0f) drawRect(base, alpha = alpha)
+    }
 }
 
 /** The coats of a page background at one size. Only a gradient theme, or a fade to or from one, needs it. */

@@ -39,6 +39,7 @@ import com.frameglass.data.api.ThemeId
 import com.frameglass.data.api.TitleKind
 import com.frameglass.glass.AccentSwatch
 import com.frameglass.glass.AnyAccentSwatch
+import com.frameglass.glass.CoverPlace
 import com.frameglass.glass.FrameColors
 import com.frameglass.glass.FrameLook
 import com.frameglass.glass.FrameShapes
@@ -59,9 +60,9 @@ import com.frameglass.glass.ThemeSwatch
 import com.frameglass.glass.WhitePill
 import com.frameglass.glass.accentArgb
 import com.frameglass.glass.accentHueSaturation
+import com.frameglass.glass.coverCanvas
 import com.frameglass.glass.coverColoursShown
 import com.frameglass.glass.coverGlow
-import com.frameglass.glass.coverLights
 import com.frameglass.glass.label
 import com.frameglass.glass.rememberCoverLights
 import com.frameglass.glass.rememberGlassSheetState
@@ -164,7 +165,7 @@ internal fun AppearanceScreen() {
 @Composable
 private fun AppearancePreview() {
     val title = stringResource(R.string.app_preview_title)
-    val lights = rememberCoverLights(SampleCover, SampleSecond).takeIf { coverColoursShown() }
+    val lights = rememberCoverLights(SampleCover, SampleSecond, CoverPlace.Details).takeIf { coverColoursShown() }
     Column(
         modifier = Modifier.padding(top = FrameSpacing.S16),
         verticalArrangement = Arrangement.spacedBy(FrameSpacing.S8),
@@ -178,7 +179,7 @@ private fun AppearancePreview() {
                 .background(if (FrameTheme.colors.backdrop == null) FrameColors.Canvas else Color.Transparent)
                 .border(0.5.dp, FrameColors.Divider, FrameShapes.Card)
                 // One of the two draws: the lights of the sample cover with the switch on, the old soft glow with it off.
-                .coverLights { lights }
+                .coverCanvas(CoverPlace.Details) { lights }
                 .coverGlow(SampleCover)
                 .clearAndSetSemantics { contentDescription = title }
                 .padding(FrameSpacing.S16),

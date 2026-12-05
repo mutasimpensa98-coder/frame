@@ -82,7 +82,7 @@ private const val LightGlowLift = 0.4f
  * light the colour lifts toward the canvas, because a dark cover would otherwise read as a smudge.
  *
  * It is what a cover gives the page while "Colours follow the cover" is off, and in power saving. With the
- * switch on, the page draws the two lights of the cover behind the art instead ([coverLights]), and this draws
+ * switch on, the page draws the two lights of the cover as its background instead ([coverCanvas]), and this draws
  * nothing.
  */
 @Composable
