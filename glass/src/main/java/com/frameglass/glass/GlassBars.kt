@@ -366,7 +366,14 @@ fun LiquidTabBar(
         ) {
             Layout(
                 content = {
-                    Box(Modifier.background(colors.tabPill, BarShape).border(0.5.dp, colors.tabPillRim, BarShape))
+                    // The glow is part of the pill's own layer, which is what moves: it goes where the pill goes,
+                    // frame for frame, and is drawn again only when the theme changes.
+                    Box(
+                        Modifier
+                            .accentGlow(BarShape)
+                            .background(colors.tabPill, BarShape)
+                            .border(0.5.dp, colors.tabPillRim, BarShape),
+                    )
                     state.slots.forEach { slot ->
                         key(slot.key) {
                             TabItem(slot, state, selected = slot.key == selectedKey) {

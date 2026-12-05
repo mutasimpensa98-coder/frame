@@ -22,14 +22,23 @@ import androidx.compose.ui.unit.dp
  * The names come from the dark look: [White] is the main content colour and turns near-black on light.
  */
 object FrameColors {
-    /** The page background. */
+    /**
+     * The one flat colour of the page. A page paints its background with `Modifier.frameCanvas()`, which is this
+     * colour on a plain theme and the backdrop on a gradient one: never fill a page with this.
+     */
     val Canvas: Color get() = ThemeBridge.palette.canvas
 
-    /** Raised surface, such as chips and dropdowns. */
+    /** Raised surface, such as chips and dropdowns. A wash on a gradient theme: see [SolidElevated]. */
     val Elevated: Color get() = ThemeBridge.palette.elevated
 
-    /** Card surface, such as Settings groups. */
+    /** Card surface, such as Settings groups. A wash on a gradient theme: see [SolidCard]. */
     val Card: Color get() = ThemeBridge.palette.card
+
+    /** [Elevated] as an opaque colour, for a surface that must hide what is under it. */
+    val SolidElevated: Color get() = ThemeBridge.palette.solidElevated
+
+    /** [Card] as an opaque colour, for a surface that must hide what is under it, such as a row a finger lifted. */
+    val SolidCard: Color get() = ThemeBridge.palette.solidCard
 
     /** Main text and icons on the canvas and on glass. */
     val White: Color get() = ThemeBridge.palette.content
@@ -71,12 +80,15 @@ private const val LightGlowLift = 0.4f
 /**
  * A soft radial glow from a cover's dominant colour, capped at 16% so the canvas keeps its own tone. On
  * light the colour lifts toward the canvas, because a dark cover would otherwise read as a smudge.
+ *
+ * It is what a cover gives the page while "Colours follow the cover" is off, and in power saving. With the
+ * switch on, the page draws the two lights of the cover behind the art instead ([coverLights]), and this draws
+ * nothing.
  */
 @Composable
 fun Modifier.coverGlow(argb: Int?): Modifier {
-    if (argb == null) return this
+    if (argb == null || coverColoursShown()) return this
     val colors = FrameTheme.colors
-    val spread = LocalCoverTint.current
     val glow = remember(argb, colors) {
         val cover = Color(argb)
         (if (colors.isLight) lerp(cover, colors.canvas, LightGlowLift) else cover).copy(alpha = MaxGlowAlpha)
@@ -84,8 +96,8 @@ fun Modifier.coverGlow(argb: Int?): Modifier {
     return drawWithCache {
         val brush = Brush.radialGradient(
             colors = listOf(glow, Color.Transparent),
-            center = Offset(size.width / 2f, size.height * if (spread) 0.75f else 0.4f),
-            radius = size.maxDimension * if (spread) 1.1f else 0.7f,
+            center = Offset(size.width / 2f, size.height * 0.4f),
+            radius = size.maxDimension * 0.7f,
         )
         onDrawBehind { drawRect(brush) }
     }

@@ -75,7 +75,9 @@ fun WhitePill(
         enabled = enabled,
         highlight = false,
     ) {
-        PillContent(text, icon, colors.onAccent, Modifier.background(fill, FrameShapes.Chip))
+        // A pill that cannot be pressed is no key element of the screen, and does not glow.
+        val glow = if (enabled) Modifier.accentGlow(FrameShapes.Chip) else Modifier
+        PillContent(text, icon, colors.onAccent, glow.background(fill, FrameShapes.Chip))
     }
 }
 
@@ -205,6 +207,7 @@ internal fun FilterChip(label: String, selected: Boolean, modifier: Modifier = M
         FrameMotion.effects(),
         label = "chipText",
     )
+    val glow by animateFloatAsState(if (selected) 1f else 0f, FrameMotion.effects(), label = "chipGlow")
     PressableGlass(
         onClick = onClick,
         modifier = modifier.semantics { this.selected = selected },
@@ -214,6 +217,7 @@ internal fun FilterChip(label: String, selected: Boolean, modifier: Modifier = M
     ) {
         Box(
             modifier = Modifier
+                .accentGlow(FrameShapes.Chip) { glow }
                 .background(fill, FrameShapes.Chip)
                 .border(1.dp, rim, FrameShapes.Chip)
                 .heightIn(min = ChipMinHeight)

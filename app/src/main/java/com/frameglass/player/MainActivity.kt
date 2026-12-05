@@ -54,7 +54,8 @@ class MainActivity : FragmentActivity() {
             LaunchedEffect(loaded != null) { settled = loaded != null }
             FrameTheme(
                 look = settings.toLook(),
-                coverTint = settings.coverTint,
+                coverColours = settings.coverTint,
+                glow = settings.glow,
                 animate = settled,
             ) {
                 // Behind every screen change, so a light or coloured theme shows no dark flash between pages.

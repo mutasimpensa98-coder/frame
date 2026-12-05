@@ -32,7 +32,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 
 internal val LocalFramePalette = staticCompositionLocalOf { FramePalettes.Default }
 private val DefaultLook = FrameLook()
-internal val LocalCoverTint = staticCompositionLocalOf { false }
+internal val LocalCoverColours = staticCompositionLocalOf { false }
 
 /** The theme in force here. */
 object FrameTheme {
@@ -43,25 +43,26 @@ object FrameTheme {
         get() = LocalFramePalette.current
 }
 
+// Material's own parts are opaque by design, so on a gradient theme they take the solid surfaces, not the washes.
 private fun FramePalette.materialColors(): ColorScheme =
     (if (isLight) lightColorScheme() else darkColorScheme()).copy(
         primary = accent,
         onPrimary = GlassContrast.readableOn(accent),
-        primaryContainer = card,
+        primaryContainer = solidCard,
         onPrimaryContainer = content,
         secondary = content,
         onSecondary = canvas,
-        secondaryContainer = card,
+        secondaryContainer = solidCard,
         onSecondaryContainer = content,
         tertiary = content,
         onTertiary = canvas,
-        tertiaryContainer = card,
+        tertiaryContainer = solidCard,
         onTertiaryContainer = content,
         background = canvas,
         onBackground = content,
         surface = canvas,
         onSurface = content,
-        surfaceVariant = elevated,
+        surfaceVariant = solidElevated,
         onSurfaceVariant = secondaryContent,
         surfaceTint = Color.Transparent,
         inverseSurface = content,
@@ -69,18 +70,18 @@ private fun FramePalette.materialColors(): ColorScheme =
         inversePrimary = canvas,
         error = error,
         onError = onError,
-        errorContainer = card,
+        errorContainer = solidCard,
         onErrorContainer = error,
         outline = outline,
         outlineVariant = outlineVariant,
         scrim = Color.Black,
-        surfaceBright = card,
+        surfaceBright = solidCard,
         surfaceDim = canvas,
         surfaceContainerLowest = canvas,
-        surfaceContainerLow = elevated,
-        surfaceContainer = elevated,
-        surfaceContainerHigh = card,
-        surfaceContainerHighest = card,
+        surfaceContainerLow = solidElevated,
+        surfaceContainer = solidElevated,
+        surfaceContainerHigh = solidCard,
+        surfaceContainerHighest = solidCard,
     )
 
 // Material's own slots all map onto the six styles, so its tracked labels can never appear.
@@ -194,13 +195,16 @@ private fun fading(target: FramePalette, animate: Boolean): FramePalette {
  *
  * With no arguments it is the dark look, which is also what the player keeps in every theme. [look] is the
  * owner's theme and accent. A change of it fades in over [FrameMotion.TintMillis] without recreating anything,
- * unless [animate] is off or the phone is in degraded mode (brief 7.9), where it is a plain cut. [coverTint]
- * carries the cover colour of [coverGlow] down to where the art meets the canvas.
+ * unless [animate] is off or the phone is in degraded mode (brief 7.9), where it is a plain cut. [coverColours]
+ * is the "Colours follow the cover" switch: with it the pages draw the two lights of a cover ([coverLights]) in
+ * place of the one [coverGlow]. [glow] is the "Glow" switch ([accentGlow]). The player passes neither, so the
+ * video is never tinted and nothing over it glows.
  */
 @Composable
 fun FrameTheme(
     look: FrameLook = DefaultLook,
-    coverTint: Boolean = false,
+    coverColours: Boolean = false,
+    glow: Boolean = false,
     animate: Boolean = true,
     content: @Composable () -> Unit,
 ) {
@@ -214,7 +218,8 @@ fun FrameTheme(
     val tilt = rememberGlassTilt()
     CompositionLocalProvider(
         LocalFramePalette provides palette,
-        LocalCoverTint provides coverTint,
+        LocalCoverColours provides coverColours,
+        LocalGlow provides glow,
         LocalEffectsLevel provides effects,
         LocalGlassState provides glass,
         LocalGlassTilt provides tilt,
