@@ -21,6 +21,7 @@ import com.frameglass.data.api.BarSections
 import com.frameglass.data.api.EqualiserChoice
 import com.frameglass.data.api.PlayerButtons
 import com.frameglass.data.api.ChipOrder
+import com.frameglass.data.api.ColoursKeys
 import com.frameglass.data.api.CustomThemeDefaults
 import com.frameglass.data.api.FoldersMode
 import com.frameglass.data.api.HomeRows
@@ -129,6 +130,13 @@ private object Prefs {
     val homeRows = stringPreferencesKey(LibraryPlusKeys.HOME_ROWS)
     val savedRows = stringPreferencesKey(LibraryPlusKeys.SAVED_ROWS)
     // ---- End of library plus. ----
+    // ---- Colours (owner request of 2026-12-05). Keep this block whole. ----
+    /** Absent until the owner moves the switch: the glow is on. */
+    val glow = booleanPreferencesKey(ColoursKeys.GLOW)
+
+    /** Set once the pass after the update to schema 9 has given every older title its second colour. */
+    val secondColoursDone = booleanPreferencesKey("internal.secondColoursDone")
+    // ---- End of colours. ----
 }
 
 /** The preference names of the player plus settings. A name never changes once a build has shipped with it. */
@@ -167,8 +175,17 @@ internal object ViewKeys {
 internal object SettingsPrefs {
     fun read(p: Preferences): AppSettings {
         val layout = readLibraryLayout(p, readBar(p, readViews(p, readBase(p))))
-        return readLibraryPlus(p, readPlayerPlus(p, readUpdates(p, layout)))
+        return readColours(p, readLibraryPlus(p, readPlayerPlus(p, readUpdates(p, layout))))
     }
+
+    // ---- Colours (owner request of 2026-12-05): read and written apart from the lists below. ----
+    private fun readColours(p: Preferences, s: AppSettings): AppSettings = s.copy(glow = p[Prefs.glow] ?: s.glow)
+
+    /** Written only once it differs from the default, so a default that changes later reaches this phone. */
+    private fun writeColours(p: MutablePreferences, s: AppSettings) {
+        if (s.glow == AppSettings().glow) p.remove(Prefs.glow) else p[Prefs.glow] = s.glow
+    }
+    // ---- End of colours. ----
 
     // ---- Updates (owner request of 2026-11-29): read and written apart from the lists below. ----
     private fun readUpdates(p: Preferences, s: AppSettings): AppSettings =
@@ -346,6 +363,7 @@ internal object SettingsPrefs {
         writeUpdates(p, s)
         writePlayerPlus(p, s)
         writeLibraryPlus(p, s)
+        writeColours(p, s)
     }
 }
 
@@ -424,6 +442,12 @@ internal class SettingsStore(
 
     suspend fun setMediaSignal(value: String) {
         store.edit { it[Prefs.mediaSignal] = value }
+    }
+
+    suspend fun secondColoursDone(): Boolean = store.data.first()[Prefs.secondColoursDone] == true
+
+    suspend fun setSecondColoursDone() {
+        store.edit { it[Prefs.secondColoursDone] = true }
     }
 
     suspend fun lastSweepAt(): Long = store.data.first()[Prefs.lastSweepAt] ?: 0

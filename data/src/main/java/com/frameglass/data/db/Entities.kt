@@ -160,6 +160,11 @@ data class Title(
     val watchlistAt: Long? = null,
     /** The owner's own rating, 1 to 10 (MyRating), or null when the owner has not rated the title. */
     val myRating: Int? = null,
+    /**
+     * A second colour of the same picture [dominantColor] came from, for "Colours follow the cover" (schema 9). Null
+     * when the picture is close to one colour, and on an older row until the one pass after the update reaches it.
+     */
+    val secondColor: Int? = null,
 )
 
 @Entity(tableName = "Episode", indices = [Index(value = ["titleId", "season", "number"], unique = true)])

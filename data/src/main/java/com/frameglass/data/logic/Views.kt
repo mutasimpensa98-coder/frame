@@ -241,6 +241,7 @@ internal object HomeBuilder {
             genre = info.genres.firstOrNull(),
             year = info.title.year,
             dominantColor = info.title.dominantColor,
+            secondColor = info.title.secondColor,
             resumable = if (info.isMovie) playable?.inProgress == true else info.started && ResumeLogic.pick(info.playables) != null,
             play = playable?.ref(),
             clip = info.isClip,

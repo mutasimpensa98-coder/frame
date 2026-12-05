@@ -56,6 +56,8 @@ data class HeroItem(
     val genre: String?,
     val year: Int?,
     val dominantColor: Int?,
+    /** A second colour of the same cover, for "Colours follow the cover". Null when the cover is close to one colour. */
+    val secondColor: Int? = null,
     /** True for a started title, so the pill reads Resume, otherwise Play. */
     val resumable: Boolean,
     val play: PlayRef?,
@@ -185,6 +187,8 @@ data class TitleDetail(
     val backdropPath: String?,
     val logoPath: String?,
     val dominantColor: Int?,
+    /** A second colour of the same cover, for "Colours follow the cover". Null when the cover is close to one colour. */
+    val secondColor: Int? = null,
     val rating: RatingInfo?,
     val imdbRating: RatingInfo?,
     val credits: List<Pair<String, String>>,
@@ -413,7 +417,11 @@ data class AppSettings(
     val customSurface: Float = CustomThemeDefaults.SURFACE,
     /** The "any colour" accent as ARGB, used while [accent] is CUSTOM. */
     val customAccent: Int = CustomThemeDefaults.ACCENT,
-    /** Soft colour from the cover behind Details and the hero. */
+    /**
+     * "Colours follow the cover" (owner request of 2026-12-05): the background behind the top of Home and behind
+     * Details is made from two colours of the cover shown. It was "Cover tint", which spread one soft colour, and
+     * keeps that name and its stored key, so the owner's choice came through the change.
+     */
     val coverTint: Boolean = false,
     /**
      * Home and LibraryFilter.ALL hold only films, series and anime. LibraryFilter.VIDEOS then lists everything else, so
@@ -494,6 +502,14 @@ data class AppSettings(
     /** Rows saved from Library's filters, in the order they were saved. Null when there is none. */
     val savedRows: List<SavedRow>? = null,
     // ---- End of library plus. ----
+    // ---- Colours (owner request of 2026-12-05). One field; keep this block whole; see ApiColours.kt. ----
+    /**
+     * A soft halo of the accent round the primary pill, the selection pill of the tab bar and the selected filter
+     * chip. On by default. The app turns it off by itself in power saving and on a light theme, and the player
+     * never has it.
+     */
+    val glow: Boolean = true,
+    // ---- End of colours. ----
 )
 
 interface SettingsRepository {

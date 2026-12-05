@@ -15,6 +15,8 @@ data class TitleRow(
     val backdropPath: String?,
     val logoPath: String?,
     val dominantColor: Int?,
+    /** Listed with a default so it sits beside the colour it belongs to. The query always reads it. */
+    val secondColor: Int? = null,
     val collectionId: Long?,
     val matchState: MatchState,
     val sortKey: String,
@@ -27,6 +29,9 @@ data class TitleRow(
     val watchlistAt: Long? = null,
     val myRating: Int? = null,
 )
+
+/** The pictures of one title, for the pass that fills in second colours. */
+data class TitlePicture(val id: Long, val coverPath: String?, val framePath: String?)
 
 data class EpisodeLite(
     val id: Long,

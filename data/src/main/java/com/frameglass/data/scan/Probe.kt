@@ -9,6 +9,7 @@ import androidx.palette.graphics.Palette
 import com.frameglass.data.logic.AudioSummary
 import com.frameglass.data.logic.AudioTrackInfo
 import com.frameglass.data.logic.FramePicker
+import com.frameglass.data.logic.SecondColour
 import io.github.anilbeesetti.nextlib.mediainfo.MediaInfoBuilder
 import java.io.File
 import kotlin.math.max
@@ -23,7 +24,8 @@ internal data class ProbeFacts(
     val hasEmbeddedSub: Boolean,
 )
 
-internal data class CoverColor(val dominant: Int, val luma: Int)
+/** What a cover or a frame gives a title: its main colour, its mean luma, and a second colour where it has one. */
+internal data class CoverColor(val dominant: Int, val luma: Int, val second: Int? = null)
 
 /** MediaMetadataRetriever gives size and colour info. NextLib adds what it cannot see, such as audio codecs. */
 internal object Prober {
@@ -133,7 +135,10 @@ internal object CoverColors {
         val pixels = IntArray(small.width * small.height)
         small.getPixels(pixels, 0, small.width, 0, 0, small.width, small.height)
         if (small !== bitmap) small.recycle()
-        return CoverColor(palette.getDominantColor(FALLBACK), FramePicker.meanLuma(pixels).toInt())
+        val dominant = palette.getDominantColor(FALLBACK)
+        // The same swatches give the second colour of "Colours follow the cover" (owner request of 2026-12-05).
+        val second = SecondColour.pick(dominant, palette.swatches.map { SecondColour.Swatch(it.rgb, it.population) })
+        return CoverColor(dominant, FramePicker.meanLuma(pixels).toInt(), second)
     }
 }
 

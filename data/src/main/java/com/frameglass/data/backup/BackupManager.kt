@@ -203,6 +203,8 @@ internal class BackupManager(
                     coverPath = cover?.path ?: existing.coverPath, manualCover = cover != null || existing.manualCover,
                     dominantColor = colors?.dominant ?: existing.dominantColor,
                     coverLuma = colors?.luma ?: existing.coverLuma,
+                    // Derived from the cover, as the two above are: a backup never carries it.
+                    secondColor = if (colors == null) existing.secondColor else colors.second,
                     fetchedAt = if (sameMatch) existing.fetchedAt else null,
                     metaLanguage = if (sameMatch) existing.metaLanguage else null,
                 ),
@@ -217,7 +219,7 @@ internal class BackupManager(
                 tmdbId = item.tmdbId, tmdbIsMovie = item.tmdbIsMovie, anilistId = item.anilistId, malId = item.malId,
                 imdbId = item.imdbId, matchState = state, matchConfidence = item.matchConfidence,
                 manualMatch = item.manualMatch, coverPath = cover?.path, manualCover = cover != null,
-                dominantColor = colors?.dominant, coverLuma = colors?.luma,
+                dominantColor = colors?.dominant, coverLuma = colors?.luma, secondColor = colors?.second,
                 sortKey = Keys.normalize(item.localName), removed = item.removed, createdAt = item.createdAt,
                 favorite = item.favorite, watchlistAt = item.watchlistAt,
                 myRating = BackupRatings.restored(item.myRating, null),

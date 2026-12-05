@@ -98,4 +98,13 @@ internal object Migrations {
     val MIGRATION_7_8 = object : Migration(7, 8) {
         override fun migrate(db: SupportSQLiteDatabase) = STATEMENTS_7_8.forEach(db::execSQL)
     }
+
+    /** A second colour of a title's cover, null until the pass after the update reads it, so every saved row keeps what it had. */
+    val STATEMENTS_8_9: List<String> = listOf(
+        "ALTER TABLE `Title` ADD COLUMN `secondColor` INTEGER",
+    )
+
+    val MIGRATION_8_9 = object : Migration(8, 9) {
+        override fun migrate(db: SupportSQLiteDatabase) = STATEMENTS_8_9.forEach(db::execSQL)
+    }
 }

@@ -209,6 +209,7 @@ internal class LibraryRepositoryImpl(
                 .firstOrNull(),
             logoPath = title.logoPath,
             dominantColor = title.dominantColor,
+            secondColor = title.secondColor,
             rating = info.tmdbRating?.let { RatingInfo(RatingSource.TMDB, it) },
             imdbRating = info.imdbRating?.let { RatingInfo(RatingSource.IMDB, it) },
             credits = Credits.decode(title.creditsJson),
@@ -349,7 +350,15 @@ internal class LibraryRepositoryImpl(
         val titles = db.titles()
         val old = db.withTransaction {
             val fresh = titles.title(titleId) ?: return@withTransaction null
-            titles.update(fresh.copy(coverPath = target.path, manualCover = true, dominantColor = colors.dominant, coverLuma = colors.luma))
+            titles.update(
+                fresh.copy(
+                    coverPath = target.path,
+                    manualCover = true,
+                    dominantColor = colors.dominant,
+                    coverLuma = colors.luma,
+                    secondColor = colors.second,
+                ),
+            )
             fresh
         }
         if (old == null) target.delete() else if (old.manualCover) images.delete(old.coverPath)

@@ -141,13 +141,24 @@ internal data class BackupSettings(
     val homeRows: String? = null,
     val savedRows: String? = null,
     // ---- End of library plus. ----
+    // ---- Colours (owner request of 2026-12-05). One field; keep this block whole. ----
+    /** The glow on the key elements. Null in a backup written before it, which keeps what the phone holds. */
+    val glow: Boolean? = null,
+    // ---- End of colours. ----
 ) {
     /** [current] is what the phone holds now, for the fields an older backup does not have. */
     fun toAppSettings(fontExists: Boolean, current: AppSettings): AppSettings {
         val views = withViews(base(fontExists, current), current)
         val layout = withLibraryLayout(withBar(views, current), current)
-        return withLibraryPlus(withPlayerPlus(withUpdates(layout, current), current), current)
+        return withColours(withLibraryPlus(withPlayerPlus(withUpdates(layout, current), current), current), current)
     }
+
+    // ---- Colours (owner request of 2026-12-05): restored and saved apart from the lists below. ----
+    private fun withColours(restored: AppSettings, current: AppSettings): AppSettings =
+        restored.copy(glow = glow ?: current.glow)
+
+    private fun coloursOf(s: AppSettings) = copy(glow = s.glow)
+    // ---- End of colours. ----
 
     // ---- Updates (owner request of 2026-11-29): restored and saved apart from the lists below. ----
     private fun withUpdates(restored: AppSettings, current: AppSettings): AppSettings =
@@ -281,7 +292,7 @@ internal data class BackupSettings(
             s.sendFileHash, s.vaultLockSeconds, s.cinemaMode, s.tmdbEnabled, s.imdbEnabled, s.autoSubtitles.name,
             s.hideUnseenStills, s.theme.name, s.followSystem, s.customHue, s.customShade, s.customSurface,
             s.customAccent,
-        ).viewsOf(s).barOf(s).libraryLayoutOf(s).updatesOf(s).playerPlusOf(s).libraryPlusOf(s)
+        ).viewsOf(s).barOf(s).libraryLayoutOf(s).updatesOf(s).playerPlusOf(s).libraryPlusOf(s).coloursOf(s)
     }
 }
 

@@ -63,7 +63,7 @@ class MigrationSchemaTest {
         val addColumn = Regex("""^ALTER TABLE `\w+` ADD COLUMN """)
         (
             Migrations.STATEMENTS_1_2 + Migrations.STATEMENTS_2_3 + Migrations.STATEMENTS_3_4 + Migrations.STATEMENTS_4_5 +
-                Migrations.STATEMENTS_5_6 + Migrations.STATEMENTS_6_7 + Migrations.STATEMENTS_7_8
+                Migrations.STATEMENTS_5_6 + Migrations.STATEMENTS_6_7 + Migrations.STATEMENTS_7_8 + Migrations.STATEMENTS_8_9
         ).forEach { sql ->
             assertTrue(sql, sql.startsWith("CREATE ") || addColumn.containsMatchIn(sql))
         }
@@ -190,6 +190,25 @@ class MigrationSchemaTest {
         assertEquals(2, new.getValue("PlaylistItem").indexSql("PlaylistItem").size)
         assertEquals(7, Migrations.MIGRATION_7_8.startVersion)
         assertEquals(8, Migrations.MIGRATION_7_8.endVersion)
+    }
+
+    @Test
+    fun stepNineOnlyAddsTheSecondColourToTitle() {
+        val old = entities(8)
+        val new = entities(9)
+        assertEquals(old.keys, new.keys)
+        val changed = old.keys.filter { old.getValue(it).createSql(it) != new.getValue(it).createSql(it) }
+        assertEquals(listOf("Title"), changed)
+        assertEquals(columns(old.getValue("Title")) + "secondColor", columns(new.getValue("Title")))
+        assertEquals(old.getValue("Title").indexSql("Title"), new.getValue("Title").indexSql("Title"))
+        // Nullable and with no default, so a saved row needs nothing written to it: its second colour is simply unknown.
+        val second = field(9, "Title", "secondColor")
+        assertEquals("INTEGER", second.getValue("affinity").jsonPrimitive.content)
+        assertTrue(second["notNull"]?.jsonPrimitive?.content != "true")
+        assertTrue(second["defaultValue"] == null)
+        assertEquals(listOf("ALTER TABLE `Title` ADD COLUMN `secondColor` INTEGER"), Migrations.STATEMENTS_8_9)
+        assertEquals(8, Migrations.MIGRATION_8_9.startVersion)
+        assertEquals(9, Migrations.MIGRATION_8_9.endVersion)
     }
 
     @Test

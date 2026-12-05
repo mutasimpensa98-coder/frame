@@ -77,7 +77,7 @@ internal class Enricher(
             if (titleId != null && frame != null) {
                 val titles = db.titles()
                 titles.fillFrame(titleId, frame)
-                if (colors != null) titles.fillColors(titleId, colors.dominant, colors.luma)
+                if (colors != null) titles.fillColors(titleId, colors.dominant, colors.luma, colors.second)
             }
         }
     }

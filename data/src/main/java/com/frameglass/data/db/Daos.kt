@@ -248,24 +248,41 @@ interface TitleDao {
     suspend fun fillFrame(id: Long, path: String)
 
     /** A title's colours come from its frame only until a cover exists. */
-    @Query("UPDATE Title SET dominantColor = :color, coverLuma = :luma WHERE id = :id AND coverPath IS NULL AND dominantColor IS NULL")
-    suspend fun fillColors(id: Long, color: Int, luma: Int)
+    @Query(
+        "UPDATE Title SET dominantColor = :color, coverLuma = :luma, secondColor = :second " +
+            "WHERE id = :id AND coverPath IS NULL AND dominantColor IS NULL",
+    )
+    suspend fun fillColors(id: Long, color: Int, luma: Int, second: Int?)
 
-    @Query("UPDATE Title SET dominantColor = :color, coverLuma = :luma WHERE id = :id AND manualCover = 0")
-    suspend fun setColors(id: Long, color: Int?, luma: Int?)
+    @Query("UPDATE Title SET dominantColor = :color, coverLuma = :luma, secondColor = :second WHERE id = :id AND manualCover = 0")
+    suspend fun setColors(id: Long, color: Int?, luma: Int?, second: Int?)
+
+    /** The titles the pass after the update to schema 9 looks at: a picture, a main colour, and no second colour yet. */
+    @Query(
+        "SELECT id, coverPath, framePath FROM Title " +
+            "WHERE dominantColor IS NOT NULL AND secondColor IS NULL AND (coverPath IS NOT NULL OR framePath IS NOT NULL)",
+    )
+    suspend fun withoutSecondColor(): List<TitlePicture>
+
+    /** Only where nothing has written one meanwhile, and only while the picture is still the one that was read. */
+    @Query(
+        "UPDATE Title SET secondColor = :second WHERE id = :id AND secondColor IS NULL " +
+            "AND ((:cover IS NULL AND coverPath IS NULL) OR coverPath = :cover)",
+    )
+    suspend fun fillSecondColor(id: Long, second: Int, cover: String?)
 
     @Query("DELETE FROM Title WHERE id = :id")
     suspend fun delete(id: Long)
 
     @Query(
-        "SELECT id, kind, name, year, coverPath, framePath, backdropPath, logoPath, dominantColor, collectionId, " +
+        "SELECT id, kind, name, year, coverPath, framePath, backdropPath, logoPath, dominantColor, secondColor, collectionId, " +
             "matchState, sortKey, createdAt, favorite, seriesStatus, nextAirDate, nextSeason, nextEpisode, watchlistAt, myRating FROM Title " +
             "WHERE removed = 0",
     )
     suspend fun titleRows(): List<TitleRow>
 
     @Query(
-        "SELECT id, kind, name, year, coverPath, framePath, backdropPath, logoPath, dominantColor, collectionId, " +
+        "SELECT id, kind, name, year, coverPath, framePath, backdropPath, logoPath, dominantColor, secondColor, collectionId, " +
             "matchState, sortKey, createdAt, favorite, seriesStatus, nextAirDate, nextSeason, nextEpisode, watchlistAt, myRating FROM Title " +
             "WHERE removed = 1",
     )

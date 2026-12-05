@@ -19,9 +19,12 @@ import com.frameglass.data.work.MetadataWorker
 import com.frameglass.data.work.ScanWorker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -133,6 +136,28 @@ internal class CatchUp(
     fun onOpen() {
         scanLane.kick()
         scope.launch { runCatching { work.ensurePeriodicScan() } }
+        scope.launch { runCatching { fillSecondColours() } }
+    }
+
+    /**
+     * Once after the update to schema 9: every title that already has a picture and a main colour gets the second
+     * colour "Colours follow the cover" draws with. It reads each small picture again, one at a time and off the
+     * main thread, and nothing waits for it: until it reaches a title, that title shows a neighbour of its main
+     * colour. A cover of one colour has no second colour and keeps null, so the pass is marked done and never
+     * looks at it again. New and changed covers get theirs where the main colour is read.
+     */
+    private suspend fun fillSecondColours() {
+        if (settings.secondColoursDone()) return
+        val titles = db.titles()
+        withContext(Dispatchers.IO) {
+            for (title in titles.withoutSecondColor()) {
+                ensureActive()
+                val picture = title.coverPath ?: title.framePath ?: continue
+                val second = runCatching { CoverColors.fromFile(picture)?.second }.getOrNull() ?: continue
+                titles.fillSecondColor(title.id, second, title.coverPath)
+            }
+        }
+        settings.setSecondColoursDone()
     }
 
     fun onFoldersChanged() = scanLane.kick()

@@ -348,6 +348,7 @@ internal class TitleOps(
                     logoPath = null,
                     dominantColor = if (current.manualCover) current.dominantColor else null,
                     coverLuma = if (current.manualCover) current.coverLuma else null,
+                    secondColor = if (current.manualCover) current.secondColor else null,
                     sortKey = Keys.normalize(current.localName),
                     creditsJson = null,
                 )
@@ -453,7 +454,7 @@ internal class TitleOps(
             file.framePath?.let { titles.fillFrame(clip.id, it) }
             val color = old?.dominantColor
             val luma = old?.coverLuma
-            if (color != null && luma != null) titles.fillColors(clip.id, color, luma)
+            if (color != null && luma != null) titles.fillColors(clip.id, color, luma, old.secondColor)
             if (old != null && scan.filesOfTitle(old.id).isEmpty()) db.meta().deleteQueue(old.id)
         }
     }
@@ -496,6 +497,7 @@ internal class TitleOps(
                     manualCover = true,
                     dominantColor = loser.dominantColor,
                     coverLuma = loser.coverLuma,
+                    secondColor = loser.secondColor,
                 ),
             )
         }

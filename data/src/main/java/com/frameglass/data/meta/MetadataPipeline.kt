@@ -39,6 +39,7 @@ import com.frameglass.data.logic.RetryPolicy
 import com.frameglass.data.logic.SegmentRules
 import com.frameglass.data.repo.NetConfigImpl
 import com.frameglass.data.repo.SettingsStore
+import com.frameglass.data.scan.CoverColor
 import com.frameglass.data.scan.CoverColors
 import com.frameglass.data.scan.ImageStore
 import com.frameglass.net.EpisodeMeta
@@ -425,7 +426,7 @@ internal class MetadataPipeline(
         val logo = image(details.logoUrl, "logo")
         val colors = poster?.let(CoverColors::fromFile)
         savePeople(details.cast.take(MAX_CAST), stamp)
-        val stored = store(title, details, poster, backdrop, logo, colors?.dominant, colors?.luma, stamp, asked) ?: return failure
+        val stored = store(title, details, poster, backdrop, logo, colors, stamp, asked) ?: return failure
         saveImdb(stored, details, stamp)
         index.index(stored.id)
         prune(stored.id)
@@ -456,8 +457,7 @@ internal class MetadataPipeline(
         poster: String?,
         backdrop: String?,
         logo: String?,
-        color: Int?,
-        luma: Int?,
+        colors: CoverColor?,
         stamp: Long,
         asked: String,
     ): Title? = db.withTransaction {
@@ -476,8 +476,10 @@ internal class MetadataPipeline(
             coverPath = if (fresh.manualCover) fresh.coverPath else poster ?: fresh.coverPath,
             backdropPath = backdrop ?: fresh.backdropPath,
             logoPath = logo ?: fresh.logoPath,
-            dominantColor = if (fresh.manualCover) fresh.dominantColor else color ?: fresh.dominantColor,
-            coverLuma = if (fresh.manualCover) fresh.coverLuma else luma ?: fresh.coverLuma,
+            dominantColor = if (fresh.manualCover) fresh.dominantColor else colors?.dominant ?: fresh.dominantColor,
+            coverLuma = if (fresh.manualCover) fresh.coverLuma else colors?.luma ?: fresh.coverLuma,
+            // A poster of one colour has no second colour, so a new poster takes the old one away.
+            secondColor = if (fresh.manualCover || colors == null) fresh.secondColor else colors.second,
             collectionId = details.collectionId,
             fetchedAt = stamp,
             metaLanguage = asked,
@@ -646,6 +648,7 @@ internal class MetadataPipeline(
                 coverPath = if (fresh.manualCover) fresh.coverPath else poster ?: fresh.coverPath,
                 dominantColor = if (fresh.manualCover) fresh.dominantColor else colors?.dominant ?: fresh.dominantColor,
                 coverLuma = if (fresh.manualCover) fresh.coverLuma else colors?.luma ?: fresh.coverLuma,
+                secondColor = if (fresh.manualCover || colors == null) fresh.secondColor else colors.second,
                 fetchedAt = stamp,
                 metaLanguage = ImdbRules.LANGUAGE,
                 sortKey = Keys.normalize(name),
@@ -1007,6 +1010,7 @@ internal class CacheSweeper(
                     logoPath = null,
                     dominantColor = if (fresh.manualCover) fresh.dominantColor else null,
                     coverLuma = if (fresh.manualCover) fresh.coverLuma else null,
+                    secondColor = if (fresh.manualCover) fresh.secondColor else null,
                     collectionId = null,
                     fetchedAt = null,
                     metaLanguage = null,
@@ -1034,7 +1038,7 @@ internal class CacheSweeper(
         images.deleteTitleDir(title.id)
         val frame = titles.title(title.id)?.takeIf { !it.manualCover }?.framePath
         val colors = frame?.let(CoverColors::fromFile)
-        if (colors != null) titles.setColors(title.id, colors.dominant, colors.luma)
+        if (colors != null) titles.setColors(title.id, colors.dominant, colors.luma, colors.second)
         index.index(title.id)
         if (title.tmdbId != null) queueRefresh(title.id, clock.now())
     }
