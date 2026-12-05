@@ -277,7 +277,7 @@
     <string name="app_settings_group_storage">التخزين</string>
     <string name="app_settings_group_app">التطبيق</string>
     <string name="app_settings_appearance">المظهر</string>
-    <string name="app_settings_appearance_hint">الثيمات وألوانك الخاصة ولون الغلاف</string>
+    <string name="app_settings_appearance_hint">الثيمات والتدرجات وألوانك الخاصة وألوان الغلاف</string>
     <string name="app_settings_language">اللغة</string>
     <string name="app_settings_language_hint">لغة الهاتف أو العربية أو الإنجليزية</string>
     <string name="app_settings_bar">أقسام الشريط</string>
@@ -308,6 +308,7 @@
 
     <string name="app_appearance_preview">معاينة</string>
     <string name="app_appearance_theme">ثيمات جاهزة</string>
+    <string name="app_appearance_gradients">ثيمات تدرج جاهزة</string>
     <string name="app_appearance_accent">لون التمييز (الأزرار والتقدّم)</string>
     <string name="app_appearance_options">خيارات</string>
     <string name="app_custom_theme">ثيم مخصّص</string>
@@ -322,8 +323,10 @@
     <string name="app_accent_any_use">استخدم هذا اللون</string>
     <string name="app_follow_phone">حسب وضع الهاتف</string>
     <string name="app_follow_phone_hint">داكن عندما يكون الهاتف داكنًا وفاتح عندما يكون فاتحًا. الثيم الذي اخترته يظهر في وضعه، وفي الوضع الآخر يظهر «أسود» أو «فاتح».</string>
-    <string name="app_cover_tint">لون الغلاف</string>
-    <string name="app_cover_tint_hint">ينشر لونًا هادئًا من الغلاف خلف صفحة التفاصيل وأعلى الرئيسية</string>
+    <string name="app_cover_tint">ألوان تتبع الغلاف</string>
+    <string name="app_cover_tint_hint">الخلفية خلف صفحة التفاصيل وأعلى الرئيسية تأخذ لونين من الغلاف المعروض، وتتغيّر معه وأنت تقلّب</string>
+    <string name="app_glow">توهج</string>
+    <string name="app_glow_hint">هالة هادئة بلون الثيم حول زر التشغيل والقسم المختار والفلتر المختار. تتوقف في الثيمات الفاتحة ومع توفير الطاقة</string>
     <string name="app_preview_title">فيلم الليلة</string>
     <string name="app_preview_genre">دراما</string>
 

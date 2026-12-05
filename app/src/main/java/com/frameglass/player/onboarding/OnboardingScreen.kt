@@ -49,6 +49,7 @@ import com.frameglass.glass.FrameSpacing
 import com.frameglass.glass.FrameType
 import com.frameglass.glass.OutlinePill
 import com.frameglass.glass.WhitePill
+import com.frameglass.glass.frameCanvas
 import com.frameglass.player.R
 import com.frameglass.player.folders.openAllFilesAccess
 import com.frameglass.player.folders.rememberAllFilesAccess
@@ -77,7 +78,7 @@ internal fun OnboardingScreen() {
     Box(
         Modifier
             .fillMaxSize()
-            .background(FrameColors.Canvas)
+            .frameCanvas()
             .safeDrawingPadding()
             .padding(horizontal = FrameSpacing.S24, vertical = FrameSpacing.S16),
     ) {

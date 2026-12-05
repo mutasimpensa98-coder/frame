@@ -31,6 +31,7 @@ import com.frameglass.glass.FrameSizes
 import com.frameglass.glass.FrameSpacing
 import com.frameglass.glass.FrameType
 import com.frameglass.glass.TopGlassBar
+import com.frameglass.glass.frameCanvas
 import com.frameglass.glass.glassScrolled
 import com.frameglass.player.R
 import com.frameglass.player.library.BackButton
@@ -64,7 +65,7 @@ internal fun PersonScreen(personId: Long) {
         selection = selection,
         place = SelectionPlace.TITLES,
         listed = listed,
-        modifier = Modifier.background(FrameColors.Canvas),
+        modifier = Modifier.frameCanvas(),
         selectingActions = { ViewButton(ViewPlace.LISTS) },
         topBar = {
             TopGlassBar(

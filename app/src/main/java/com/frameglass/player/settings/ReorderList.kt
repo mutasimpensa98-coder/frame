@@ -280,7 +280,7 @@ internal fun <K : Any> ReorderList(
                     shape = FrameShapes.Card
                     clip = false
                 }
-                .background(if (raised) FrameColors.Card else Color.Transparent, FrameShapes.Card)
+                .background(if (raised) FrameColors.SolidCard else Color.Transparent, FrameShapes.Card)
                 // A drag is no use to a screen reader, so the row offers a move of one place either way.
                 .semantics {
                     customActions = listOfNotNull(

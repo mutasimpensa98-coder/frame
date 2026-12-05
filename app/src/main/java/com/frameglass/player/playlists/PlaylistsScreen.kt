@@ -1,6 +1,5 @@
 package com.frameglass.player.playlists
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -51,6 +50,7 @@ import com.frameglass.glass.GlassSource
 import com.frameglass.glass.PressableGlass
 import com.frameglass.glass.TopGlassBar
 import com.frameglass.glass.bidiIsolate
+import com.frameglass.glass.frameCanvas
 import com.frameglass.glass.glassScrolled
 import com.frameglass.glass.glassSheetOrigin
 import com.frameglass.glass.rememberGlassSheetState
@@ -100,7 +100,7 @@ internal fun PlaylistsScreen() {
     val top = statusInset() + FrameSizes.TopBarHeight
     val bottom = navigationInset() + FrameSpacing.S24
 
-    GlassSource(Modifier.fillMaxSize().background(FrameColors.Canvas)) {
+    GlassSource(Modifier.fillMaxSize().frameCanvas()) {
         val lists = loaded
         when {
             lists == null -> Unit

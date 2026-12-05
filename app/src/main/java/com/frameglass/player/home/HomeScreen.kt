@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Text
@@ -68,6 +69,7 @@ import com.frameglass.glass.LandscapeCard
 import com.frameglass.glass.SectionHeader
 import com.frameglass.glass.Skeleton
 import com.frameglass.glass.WhitePill
+import com.frameglass.glass.coverColoursShown
 import com.frameglass.glass.glassSheetOrigin
 import com.frameglass.glass.rememberGlassSheetState
 import com.frameglass.player.R
@@ -331,10 +333,14 @@ private fun HomeList(feed: HomeFeed, settings: AppSettings, cardWidth: Dp, heroH
     val top = if (feed.heroes.isEmpty()) statusInset() + FrameSizes.TopBarHeight else 0.dp
     val bottom = navigationInset() + FrameSizes.TabBarClearance
     val list = rememberLazyListState()
+    // Kept here and not in the hero, so the colours behind the list can follow the same swipe.
+    val heroPager = rememberPagerState(pageCount = { feed.heroes.size })
     val overArt by remember(list) { derivedStateOf { list.firstVisibleItemIndex == 0 } }
     ArtUnderStatusBar(overArt && feed.heroes.isNotEmpty())
     RefreshBox(indicatorTop = statusInset() + FrameSpacing.S8, Modifier.fillMaxSize()) {
         GlassSource(Modifier.fillMaxSize()) {
+            // Inside the source, so the bars blur the colours with everything else under them.
+            if (feed.heroes.isNotEmpty() && coverColoursShown()) HeroLights(feed.heroes, heroPager, list, heroHeight)
             LazyColumn(
                 state = list,
                 modifier = Modifier.fillMaxSize(),
@@ -342,7 +348,7 @@ private fun HomeList(feed: HomeFeed, settings: AppSettings, cardWidth: Dp, heroH
                 verticalArrangement = Arrangement.spacedBy(FrameSpacing.S24),
             ) {
                 if (feed.heroes.isNotEmpty()) {
-                    item(key = "hero", contentType = "hero") { HeroPager(feed.heroes, heroHeight) }
+                    item(key = "hero", contentType = "hero") { HeroPager(feed.heroes, heroHeight, heroPager) }
                 }
                 // The owner can put Continue watching anywhere among the rows (owner request of 2026-11-29).
                 val continueAt = HomeRows.continueIndex(settings, feed.rows)

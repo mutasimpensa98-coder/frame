@@ -17,9 +17,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Text
@@ -37,8 +37,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -53,6 +55,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.frameglass.data.api.HeroItem
+import com.frameglass.glass.CoverColours
 import com.frameglass.glass.CoverImage
 import com.frameglass.glass.EffectsLevel
 import com.frameglass.glass.FrameColors
@@ -65,6 +68,8 @@ import com.frameglass.glass.PosterWash
 import com.frameglass.glass.StagePoster
 import com.frameglass.glass.WhitePill
 import com.frameglass.glass.coverGlow
+import com.frameglass.glass.coverLights
+import com.frameglass.glass.dissolveIntoPage
 import com.frameglass.glass.rememberEffectsLevel
 import com.frameglass.glass.rememberPortrait
 import com.frameglass.player.R
@@ -93,54 +98,48 @@ private val StageLogoHeight = 56.dp
 private const val LogoWidthShare = 0.72f
 private val MetaText = FrameType.Body.copy(fontWeight = FontWeight.W500)
 
-// The dark top belongs to the art under the status bar. The bottom fades into the canvas of the theme, and on
-// light it starts higher: the title here is dark, so the art must be washed out before the text begins.
+// The dark top belongs to the art under the status bar.
+private val TopShade = Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.28f), 0.16f to Color.Transparent)
+
+// The bottom of the art dissolves into the page: how much of the page shows at each height. On light it starts
+// higher: the title here is dark, so the art must be washed out before the text begins.
+private val HeroVeil = arrayOf(0.46f to 0f, 0.76f to 0.86f, 1f to 1f)
+private val LightHeroVeil = arrayOf(0.3f to 0f, 0.5f to 0.72f, 0.7f to 0.94f, 1f to 1f)
+
+// Behind a standing poster the wash is a halo round it, and it has gone into the page before the title starts.
+private val StageVeil = arrayOf(0.38f to 0f, 0.6f to 0.9f, 1f to 1f)
+
+/**
+ * "Colours follow the cover" behind the top of Home: the two lights of the cover in view, under the whole list.
+ * They are drawn from where [pager] stands at that moment, so a swipe carries the colours from one cover to the
+ * next with the finger, and the hero changing by itself does the same. They belong to the top of the page: they
+ * go up with the list and are gone by the time the hero has left the screen.
+ */
 @Composable
-private fun rememberHeroFade(): Brush {
+internal fun HeroLights(heroes: List<HeroItem>, pager: PagerState, list: LazyListState, heroHeight: Dp) {
     val colors = FrameTheme.colors
-    return remember(colors) {
-        val canvas = colors.canvas
-        if (colors.isLight) {
-            Brush.verticalGradient(
-                0f to Color.Black.copy(alpha = 0.28f),
-                0.16f to Color.Transparent,
-                0.3f to Color.Transparent,
-                0.5f to canvas.copy(alpha = 0.72f),
-                0.7f to canvas.copy(alpha = 0.94f),
-                1f to canvas,
-            )
-        } else {
-            Brush.verticalGradient(
-                0f to Color.Black.copy(alpha = 0.28f),
-                0.16f to Color.Transparent,
-                0.46f to Color.Transparent,
-                0.76f to canvas.copy(alpha = 0.86f),
-                1f to canvas,
-            )
-        }
+    val lights = remember(heroes, colors) {
+        heroes.map { CoverColours.lights(it.dominantColor, it.secondColor, colors) }
     }
+    val heroPx = with(LocalDensity.current) { heroHeight.toPx() }
+    Box(
+        Modifier
+            .fillMaxSize()
+            // The hero is the first item of the list, so its scroll offset is how far the top of the page has gone.
+            .graphicsLayer { translationY = -CoverColours.scrolledAway(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset) }
+            .coverLights(
+                strength = { CoverColours.scrollStrength(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset, heroPx) },
+                lights = { CoverColours.at(lights, pager.currentPage + pager.currentPageOffsetFraction) },
+            ),
+    )
 }
 
-// Behind a standing poster the wash is a halo round it, and it has gone into the canvas before the title starts.
+/**
+ * F-U5: full-bleed art fading into the page, swiped by hand or every 8 s while nobody touches it. [pager] is the
+ * caller's, so what is drawn behind the list ([HeroLights]) can follow it.
+ */
 @Composable
-private fun rememberHeroStageFade(): Brush {
-    val colors = FrameTheme.colors
-    return remember(colors) {
-        val canvas = colors.canvas
-        Brush.verticalGradient(
-            0f to Color.Black.copy(alpha = 0.28f),
-            0.16f to Color.Transparent,
-            0.38f to Color.Transparent,
-            0.6f to canvas.copy(alpha = 0.9f),
-            1f to canvas,
-        )
-    }
-}
-
-/** F-U5: full-bleed art fading into the canvas, swiped by hand or every 8 s while nobody touches it. */
-@Composable
-internal fun HeroPager(heroes: List<HeroItem>, height: Dp) {
-    val pager = rememberPagerState(pageCount = { heroes.size })
+internal fun HeroPager(heroes: List<HeroItem>, height: Dp, pager: PagerState) {
     val reduced = rememberEffectsLevel() == EffectsLevel.Degraded
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val dragged by pager.interactionSource.collectIsDraggedAsState()
@@ -224,9 +223,10 @@ private fun HeroPage(hero: HeroItem) {
             ),
     ) {
         if (poster == null) {
+            val veil = if (FrameTheme.colors.isLight) LightHeroVeil else HeroVeil
             Box(Modifier.fillMaxSize().sharedArt(artKey)) {
-                CoverImage(art, null, Modifier.matchParentSize(), RectangleShape)
-                Box(Modifier.matchParentSize().background(rememberHeroFade()))
+                CoverImage(art, null, Modifier.matchParentSize().dissolveIntoPage(*veil), RectangleShape)
+                Box(Modifier.matchParentSize().background(TopShade))
                 Box(Modifier.matchParentSize().coverGlow(hero.dominantColor))
             }
             HeroText(
@@ -239,8 +239,8 @@ private fun HeroPage(hero: HeroItem) {
                     .padding(start = FrameSpacing.S24, end = FrameSpacing.S24, bottom = TextBottom),
             )
         } else {
-            PosterWash(poster, Modifier.matchParentSize())
-            Box(Modifier.matchParentSize().background(rememberHeroStageFade()))
+            PosterWash(poster, Modifier.matchParentSize().dissolveIntoPage(*StageVeil))
+            Box(Modifier.matchParentSize().background(TopShade))
             Box(Modifier.matchParentSize().coverGlow(hero.dominantColor))
             Column(
                 modifier = Modifier

@@ -9,8 +9,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -39,7 +37,7 @@ import com.frameglass.data.api.PlayQueue
 import com.frameglass.data.api.PlayRef
 import com.frameglass.data.api.visibleSections
 import com.frameglass.glass.EffectsLevel
-import com.frameglass.glass.FrameColors
+import com.frameglass.glass.FrameCanvasRoot
 import com.frameglass.glass.FrameMotion
 import com.frameglass.glass.FrameSystemBars
 import com.frameglass.glass.FrameTheme
@@ -195,9 +193,9 @@ internal fun FrameRoot(link: Route? = null, onLinkOpened: () -> Unit = {}) {
     val model = rememberUiModel()
     val settings by model.settings.collectAsStateWithLifecycle()
 
-    Box(Modifier.fillMaxSize().background(FrameColors.Canvas)) {
+    FrameCanvasRoot(Modifier.fillMaxSize()) {
         // DataStore answers in a few milliseconds; the canvas is what shows until then.
-        val loaded = settings ?: return@Box
+        val loaded = settings ?: return@FrameCanvasRoot
         val stack = rememberSaveable(saver = RouteStackSaver) {
             mutableStateListOf(TourFlow.firstRoute(loaded.onboardingDone))
         }

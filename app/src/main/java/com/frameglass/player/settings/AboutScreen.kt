@@ -34,6 +34,7 @@ import com.frameglass.glass.GlassSheet
 import com.frameglass.glass.GlassSource
 import com.frameglass.glass.TopGlassBar
 import com.frameglass.glass.bidiIsolate
+import com.frameglass.glass.frameCanvas
 import com.frameglass.glass.glassSheetOrigin
 import com.frameglass.glass.rememberGlassSheetState
 import com.frameglass.player.R
@@ -69,7 +70,7 @@ internal fun AboutScreen() {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
     }
 
-    Box(Modifier.fillMaxSize().background(FrameColors.Canvas)) {
+    Box(Modifier.fillMaxSize().frameCanvas()) {
         GlassSource(Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier

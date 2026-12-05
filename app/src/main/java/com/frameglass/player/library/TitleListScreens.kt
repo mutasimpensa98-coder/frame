@@ -1,6 +1,5 @@
 package com.frameglass.player.library
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -14,10 +13,10 @@ import com.frameglass.data.api.TitleCard
 import com.frameglass.data.api.ViewPlace
 import com.frameglass.data.api.frameServices
 import com.frameglass.data.api.savedRow
-import com.frameglass.glass.FrameColors
 import com.frameglass.glass.FrameSizes
 import com.frameglass.glass.FrameSpacing
 import com.frameglass.glass.TopGlassBar
+import com.frameglass.glass.frameCanvas
 import com.frameglass.glass.glassScrolled
 import com.frameglass.player.R
 import com.frameglass.player.select.SelectItem
@@ -49,7 +48,7 @@ private fun TitleListScreen(
         selection = selection,
         place = place,
         listed = listed,
-        modifier = Modifier.background(FrameColors.Canvas),
+        modifier = Modifier.frameCanvas(),
         selectingActions = { ViewButton(ViewPlace.LISTS) },
         topBar = {
             TopGlassBar(

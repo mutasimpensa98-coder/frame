@@ -42,7 +42,6 @@ import com.frameglass.glass.FrameColors
 import com.frameglass.glass.FrameShapes
 import com.frameglass.glass.FrameSizes
 import com.frameglass.glass.FrameSpacing
-import com.frameglass.glass.FrameTheme
 import com.frameglass.glass.FrameType
 import com.frameglass.glass.GlassIconButton
 import com.frameglass.glass.GlassSource
@@ -50,6 +49,7 @@ import com.frameglass.glass.PressableGlass
 import com.frameglass.glass.ProgressLine
 import com.frameglass.glass.TopGlassBar
 import com.frameglass.glass.bidiIsolate
+import com.frameglass.glass.frameCanvas
 import com.frameglass.glass.glassScrolled
 import androidx.compose.runtime.rememberCoroutineScope
 import com.frameglass.data.api.PlaylistSource
@@ -172,7 +172,7 @@ internal fun FolderScreen(path: String, direct: Boolean = false) {
         onBack = navigator::back,
         open = navigator::openFolder,
         restBottom = FrameSpacing.S24,
-        modifier = Modifier.background(FrameTheme.colors.canvas),
+        modifier = Modifier.frameCanvas(),
     )
 }
 

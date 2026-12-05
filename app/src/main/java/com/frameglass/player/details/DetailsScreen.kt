@@ -4,7 +4,9 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -45,6 +48,14 @@ import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material.icons.rounded.Theaters
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import com.frameglass.glass.CoverColours
+import com.frameglass.glass.coverColoursShown
+import com.frameglass.glass.coverLights
+import com.frameglass.glass.dissolveIntoPage
+import com.frameglass.glass.frameCanvas
+import com.frameglass.glass.rememberCoverLights
 import com.frameglass.player.quick.Trailer
 import com.frameglass.player.quick.openTrailer
 import com.frameglass.player.quick.upcomingLine
@@ -179,48 +190,41 @@ private const val FolderLines = 3
 // Above this, the episode list already fills the page, so the file cards wait behind the header.
 private const val OpenFileCount = 3
 
-// The dark top belongs to the art under the status bar. The bottom fades into the canvas of the theme, and on
-// light it starts higher: the title here is dark, so the art must be washed out before the text begins.
-@Composable
-private fun rememberArtFade(): Brush {
-    val colors = FrameTheme.colors
-    return remember(colors) {
-        val canvas = colors.canvas
-        if (colors.isLight) {
-            Brush.verticalGradient(
-                0f to Color.Black.copy(alpha = 0.24f),
-                0.2f to Color.Transparent,
-                0.36f to Color.Transparent,
-                0.62f to canvas.copy(alpha = 0.72f),
-                0.8f to canvas.copy(alpha = 0.94f),
-                1f to canvas,
-            )
-        } else {
-            Brush.verticalGradient(
-                0f to Color.Black.copy(alpha = 0.24f),
-                0.2f to Color.Transparent,
-                0.5f to Color.Transparent,
-                0.8f to canvas.copy(alpha = 0.76f),
-                1f to canvas,
-            )
-        }
-    }
-}
+// The dark top belongs to the art under the status bar.
+private val ArtTopShade = Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.24f), 0.2f to Color.Transparent)
 
-// The poster sits on its wash with the title below it, so the wash is gone into the canvas before the title.
+// The bottom of the art dissolves into the page: how much of the page shows at each height. On light it starts
+// higher: the title here is dark, so the art must be washed out before the text begins.
+private val ArtVeil = arrayOf(0.5f to 0f, 0.8f to 0.76f, 1f to 1f)
+private val LightArtVeil = arrayOf(0.36f to 0f, 0.62f to 0.72f, 0.8f to 0.94f, 1f to 1f)
+
+// The poster sits on its wash with the title below it, so the wash is gone into the page before the title.
+private val StageVeil = arrayOf(0.55f to 0f, 0.8f to 0.9f, 1f to 1f)
+private val LightStageVeil = arrayOf(0.55f to 0f, 0.8f to 0.94f, 1f to 1f)
+
+/**
+ * "Colours follow the cover" behind Details: the two lights of this title's cover, under the whole list. They
+ * come in with a short fade once the title is known, go up with the list, and are gone by the time the art has
+ * left the screen.
+ */
 @Composable
-private fun rememberStageFade(): Brush {
-    val colors = FrameTheme.colors
-    return remember(colors) {
-        val canvas = colors.canvas
-        Brush.verticalGradient(
-            0f to Color.Black.copy(alpha = 0.24f),
-            0.2f to Color.Transparent,
-            0.55f to Color.Transparent,
-            0.8f to canvas.copy(alpha = if (colors.isLight) 0.94f else 0.9f),
-            1f to canvas,
-        )
+private fun DetailLights(detail: TitleDetail?, list: LazyListState, artPx: Float) {
+    val lights = rememberCoverLights(detail?.dominantColor, detail?.secondColor)
+    val shown = remember { Animatable(0f) }
+    LaunchedEffect(lights != null) {
+        if (lights != null) shown.animateTo(1f, tween(FrameMotion.TintMillis))
     }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { translationY = -CoverColours.scrolledAway(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset) }
+            .coverLights(
+                strength = {
+                    shown.value * CoverColours.scrollStrength(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset, artPx)
+                },
+                lights = { lights },
+            ),
+    )
 }
 
 private val CreditJobs = mapOf(
@@ -275,7 +279,7 @@ internal fun DetailsScreen(route: Route.Details) {
     val seriesName = current?.name.orEmpty()
     val listed = remember(rows, seriesName) { rows.mapNotNull { it.selectItem(seriesName) } }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(FrameColors.Canvas)) {
+    BoxWithConstraints(Modifier.fillMaxSize().frameCanvas()) {
         val artHeight = maxHeight * ArtShare
         val posterHeight = min(maxWidth * PosterWidthShare / FrameSizes.PosterRatio, maxHeight * PosterHeightShare)
         val density = LocalDensity.current
@@ -308,6 +312,8 @@ internal fun DetailsScreen(route: Route.Details) {
             },
         ) {
             GlassSource(Modifier.fillMaxSize()) {
+                // Inside the source, so the bars blur the colours with everything else under them.
+                if (coverColoursShown()) DetailLights(current, list, artPx)
                 LazyColumn(
                     state = list,
                     modifier = Modifier.fillMaxSize(),
@@ -415,21 +421,25 @@ private fun ArtHeader(
         return
     }
     Box(modifier.fillMaxWidth().height(height)) {
+        val veil = if (FrameTheme.colors.isLight) LightArtVeil else ArtVeil
         Box(Modifier.matchParentSize().sharedArt(route.art.key)) {
-            CoverImage(cover, null, Modifier.matchParentSize(), RectangleShape)
-            // The cover flies in first, then the textless backdrop fades over it.
-            if (backdrop != null) {
-                val context = LocalContext.current
-                AsyncImage(
-                    model = remember(backdrop, context) {
-                        ImageRequest.Builder(context).data(File(backdrop)).crossfade(true).build()
-                    },
-                    contentDescription = null,
-                    modifier = Modifier.matchParentSize(),
-                    contentScale = ContentScale.Crop,
-                )
+            // Both pictures dissolve as one, so the backdrop fading in never shows an edge of the cover under it.
+            Box(Modifier.matchParentSize().dissolveIntoPage(*veil)) {
+                CoverImage(cover, null, Modifier.matchParentSize(), RectangleShape)
+                // The cover flies in first, then the textless backdrop fades over it.
+                if (backdrop != null) {
+                    val context = LocalContext.current
+                    AsyncImage(
+                        model = remember(backdrop, context) {
+                            ImageRequest.Builder(context).data(File(backdrop)).crossfade(true).build()
+                        },
+                        contentDescription = null,
+                        modifier = Modifier.matchParentSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
             }
-            Box(Modifier.matchParentSize().background(rememberArtFade()))
+            Box(Modifier.matchParentSize().background(ArtTopShade))
             Box(Modifier.matchParentSize().coverGlow(detail?.dominantColor))
         }
         if (detail != null) {
@@ -466,8 +476,9 @@ private fun PosterHeader(
     modifier: Modifier,
 ) {
     Box(modifier.fillMaxWidth().heightIn(min = minHeight)) {
-        PosterWash(cover, Modifier.matchParentSize())
-        Box(Modifier.matchParentSize().background(rememberStageFade()))
+        val veil = if (FrameTheme.colors.isLight) LightStageVeil else StageVeil
+        PosterWash(cover, Modifier.matchParentSize().dissolveIntoPage(*veil))
+        Box(Modifier.matchParentSize().background(ArtTopShade))
         Box(Modifier.matchParentSize().coverGlow(detail?.dominantColor))
         Column(
             modifier = Modifier

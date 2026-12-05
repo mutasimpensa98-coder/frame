@@ -70,6 +70,7 @@ import com.frameglass.glass.OutlinePill
 import com.frameglass.glass.TopGlassBar
 import com.frameglass.glass.WhitePill
 import com.frameglass.glass.bidiIsolate
+import com.frameglass.glass.frameCanvas
 import com.frameglass.glass.glassScrolled
 import com.frameglass.glass.rememberGlassSheetState
 import com.frameglass.player.R
@@ -160,7 +161,7 @@ internal fun PrivateFolderScreen() {
     LaunchedEffect(current?.unlocked) {
         if (current?.unlocked == true) lockedByHand = false
     }
-    Box(Modifier.fillMaxSize().background(FrameColors.Canvas)) {
+    Box(Modifier.fillMaxSize().frameCanvas()) {
         when {
             code != null -> RecoveryStep(code, flow)
             current == null -> Unit

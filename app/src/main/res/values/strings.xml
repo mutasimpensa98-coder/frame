@@ -281,7 +281,7 @@
     <string name="app_settings_group_storage">Storage</string>
     <string name="app_settings_group_app">App</string>
     <string name="app_settings_appearance">Appearance</string>
-    <string name="app_settings_appearance_hint">Themes, your own colours and cover tint</string>
+    <string name="app_settings_appearance_hint">Themes, gradients, your own colours and the cover\'s colours</string>
     <string name="app_settings_language">Language</string>
     <string name="app_settings_language_hint">Follow the phone, Arabic or English</string>
     <string name="app_settings_bar">Bar sections</string>
@@ -312,6 +312,7 @@
 
     <string name="app_appearance_preview">Preview</string>
     <string name="app_appearance_theme">Ready themes</string>
+    <string name="app_appearance_gradients">Ready gradient themes</string>
     <string name="app_appearance_accent">Accent colour (buttons and progress)</string>
     <string name="app_appearance_options">Options</string>
     <string name="app_custom_theme">Custom theme</string>
@@ -326,8 +327,10 @@
     <string name="app_accent_any_use">Use this colour</string>
     <string name="app_follow_phone">Follow the phone</string>
     <string name="app_follow_phone_hint">Dark when the phone is dark and light when it is light. Your theme shows on its own side, with Black or Light on the other.</string>
-    <string name="app_cover_tint">Cover tint</string>
-    <string name="app_cover_tint_hint">Spreads a soft colour from the cover behind Details and the top of Home</string>
+    <string name="app_cover_tint">Colours follow the cover</string>
+    <string name="app_cover_tint_hint">The background behind Details and the top of Home takes two colours from the cover on show, and changes with it as you swipe</string>
+    <string name="app_glow">Glow</string>
+    <string name="app_glow_hint">A soft halo in the theme\'s colour around the Play button, the selected tab and the selected filter. Off on light themes and in power saving</string>
     <string name="app_preview_title">Tonight\'s film</string>
     <string name="app_preview_genre">Drama</string>
 

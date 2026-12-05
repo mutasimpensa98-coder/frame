@@ -80,6 +80,7 @@ import com.frameglass.glass.PressableGlass
 import com.frameglass.glass.Skeleton
 import com.frameglass.glass.TopGlassBar
 import com.frameglass.glass.bidiIsolate
+import com.frameglass.glass.frameCanvas
 import com.frameglass.glass.glassScrolled
 import com.frameglass.player.R
 import com.frameglass.player.library.BackButton
@@ -300,7 +301,7 @@ private fun MediaPage(
     val bottom = navigationInset() + selection.clearance(FrameSpacing.S32)
     BackHandler(enabled = selection.active, onBack = selection::clear)
 
-    Box(Modifier.fillMaxSize().background(FrameColors.Canvas)) {
+    Box(Modifier.fillMaxSize().frameCanvas()) {
         GlassSource(Modifier.fillMaxSize()) {
             LazyColumn(
                 state = list,

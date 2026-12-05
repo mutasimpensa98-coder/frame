@@ -50,6 +50,7 @@ import com.frameglass.glass.GlassSource
 import com.frameglass.glass.TileHue
 import com.frameglass.glass.TopGlassBar
 import com.frameglass.glass.bidiIsolate
+import com.frameglass.glass.frameCanvas
 import com.frameglass.glass.glassScrolled
 import com.frameglass.player.library.BackButton
 import com.frameglass.player.ui.navigationInset
@@ -69,7 +70,7 @@ internal val LinkDividerInset = FrameSpacing.S16 + IconTile + FrameSpacing.S12
 @Composable
 internal fun SettingsPage(title: String, content: LazyListScope.() -> Unit) {
     val list = rememberLazyListState()
-    Box(Modifier.fillMaxSize().background(FrameColors.Canvas)) {
+    Box(Modifier.fillMaxSize().frameCanvas()) {
         GlassSource(Modifier.fillMaxSize()) {
             LazyColumn(
                 state = list,

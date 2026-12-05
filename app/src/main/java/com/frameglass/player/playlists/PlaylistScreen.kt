@@ -91,6 +91,7 @@ import com.frameglass.glass.SpoilerArt
 import com.frameglass.glass.TopGlassBar
 import com.frameglass.glass.WhitePill
 import com.frameglass.glass.bidiIsolate
+import com.frameglass.glass.frameCanvas
 import com.frameglass.glass.glassScrolled
 import com.frameglass.glass.glassSheetOrigin
 import com.frameglass.glass.rememberEffectsLevel
@@ -159,7 +160,7 @@ internal fun PlaylistScreen(id: Long) {
         QueueStarts.of(current.queueItems(), shuffle, startIndex)?.let(navigator::playQueue)
     }
 
-    GlassSource(Modifier.fillMaxSize().background(FrameColors.Canvas)) {
+    GlassSource(Modifier.fillMaxSize().frameCanvas()) {
         if (view != null) {
             PlaylistRows(
                 view = view,
@@ -386,7 +387,7 @@ private fun PlaylistRows(
                         shape = FrameShapes.Poster
                         clip = false
                     }
-                    .background(if (raised) FrameColors.Card else Color.Transparent, FrameShapes.Poster)
+                    .background(if (raised) FrameColors.SolidCard else Color.Transparent, FrameShapes.Poster)
                     // A drag is no use to a screen reader, so the row offers a move of one place either way.
                     .semantics {
                         customActions = listOfNotNull(

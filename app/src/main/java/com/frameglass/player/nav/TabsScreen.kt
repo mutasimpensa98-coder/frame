@@ -6,7 +6,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.MutatePriority
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -44,13 +43,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import com.frameglass.data.api.BarSection
 import com.frameglass.glass.EffectsLevel
-import com.frameglass.glass.FrameColors
 import com.frameglass.glass.FrameMotion
 import com.frameglass.glass.FrameSizes
 import com.frameglass.glass.FrameSpacing
 import com.frameglass.glass.GlassTab
 import com.frameglass.glass.LiquidTabBar
 import com.frameglass.glass.LocalTabBarClearance
+import com.frameglass.glass.frameCanvas
 import com.frameglass.glass.isGlassOverlayOpen
 import com.frameglass.glass.rememberEffectsLevel
 import com.frameglass.player.R
@@ -131,7 +130,7 @@ private fun SectionContent(section: BarSection, asPage: Boolean = false, open: (
 @Composable
 internal fun SectionPage(section: BarSection) {
     val navigator = LocalNavigator.current
-    Box(Modifier.fillMaxSize().background(FrameColors.Canvas)) {
+    Box(Modifier.fillMaxSize().frameCanvas()) {
         SectionContent(section, asPage = true) { navigator.push(Route.Section(it)) }
     }
 }
