@@ -18,6 +18,11 @@
     <string name="glass_theme_coffee">Coffee</string>
     <string name="glass_theme_light">Light</string>
     <string name="glass_theme_paper">Paper</string>
+    <string name="glass_theme_indigo">Indigo</string>
+    <string name="glass_theme_sunset">Sunset</string>
+    <string name="glass_theme_ocean">Ocean</string>
+    <string name="glass_theme_emerald">Emerald</string>
+    <string name="glass_theme_aurora">Aurora</string>
     <string name="glass_accent_white">White</string>
     <string name="glass_accent_black">Black</string>
     <string name="glass_accent_blue">Blue</string>

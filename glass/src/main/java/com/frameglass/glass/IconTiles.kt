@@ -53,7 +53,7 @@ fun ColorIconTile(
     val colors = FrameTheme.colors
     val shape = RoundedCornerShape(size * 0.3f)
     // Never on the plain dark or light theme, where every fill already stands apart from the card.
-    val rim = if (tileNeedsRim(hue.fill, colors.card)) Modifier.border(1.dp, colors.outline, shape) else Modifier
+    val rim = if (tileNeedsRim(hue.fill, colors.solidCard)) Modifier.border(1.dp, colors.outline, shape) else Modifier
     Box(
         modifier = modifier.size(size).background(hue.fill, shape).then(rim),
         contentAlignment = Alignment.Center,

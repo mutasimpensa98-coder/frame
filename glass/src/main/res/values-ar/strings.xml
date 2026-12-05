@@ -18,6 +18,11 @@
     <string name="glass_theme_coffee">قهوة</string>
     <string name="glass_theme_light">فاتح</string>
     <string name="glass_theme_paper">ورقي</string>
+    <string name="glass_theme_indigo">بنفسجي نيلي</string>
+    <string name="glass_theme_sunset">غروب</string>
+    <string name="glass_theme_ocean">محيط</string>
+    <string name="glass_theme_emerald">زمردي</string>
+    <string name="glass_theme_aurora">شفق</string>
     <string name="glass_accent_white">أبيض</string>
     <string name="glass_accent_black">أسود</string>
     <string name="glass_accent_blue">أزرق</string>

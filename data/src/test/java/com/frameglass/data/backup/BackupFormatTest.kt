@@ -468,6 +468,17 @@ class BackupFormatTest {
     }
 
     @Test
+    fun aGradientThemePassesTheCheckAndAThemeNoBuildKnowsIsRefused() {
+        // The gradient themes of 2026-12-05 are names like any other. A name from a build later than this one is
+        // refused with the whole backup, as every unknown name in a backup is: nothing is half restored.
+        for (name in listOf("INDIGO", "SUNSET", "OCEAN", "EMERALD", "AURORA")) {
+            BackupCodec.validate(doc.copy(settings = settings.copy(theme = name)), setOf("covers/t5.jpg"))
+        }
+        invalid(doc.copy(settings = settings.copy(theme = "NEBULA")))
+        invalid(doc.copy(settings = settings.copy(theme = "indigo")))
+    }
+
+    @Test
     fun everyThemeAndAccentRoundTrips() {
         for (theme in com.frameglass.data.api.ThemeId.entries) {
             for (accent in com.frameglass.data.api.AccentColor.entries) {

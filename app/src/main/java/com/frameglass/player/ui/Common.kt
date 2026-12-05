@@ -322,6 +322,11 @@ internal fun ThemeId.toFrame(): FrameThemeId? = when (this) {
     ThemeId.COFFEE -> FrameThemeId.Coffee
     ThemeId.LIGHT -> FrameThemeId.Light
     ThemeId.PAPER -> FrameThemeId.Paper
+    ThemeId.INDIGO -> FrameThemeId.Indigo
+    ThemeId.SUNSET -> FrameThemeId.Sunset
+    ThemeId.OCEAN -> FrameThemeId.Ocean
+    ThemeId.EMERALD -> FrameThemeId.Emerald
+    ThemeId.AURORA -> FrameThemeId.Aurora
     ThemeId.CUSTOM -> null
 }
 

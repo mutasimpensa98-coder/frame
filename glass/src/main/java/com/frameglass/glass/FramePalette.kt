@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.util.lerp
 import kotlin.math.abs
 import kotlin.math.max
@@ -35,10 +36,28 @@ enum class FrameThemeId {
 
     /** Cream, with a brown accent. */
     Paper,
+
+    /** Violet running into deep indigo, with a lavender accent: the first of the gradient themes. */
+    Indigo,
+
+    /** Plum running into burnt orange, with a peach accent. */
+    Sunset,
+
+    /** Teal running into navy, with a cyan accent. */
+    Ocean,
+
+    /** Green running into dark teal, with a mint accent. */
+    Emerald,
+
+    /** Blue and violet with a green and a pink light, and a pale green accent. */
+    Aurora,
     ;
 
     /** True for the themes with a light canvas, which take dark text and dark system bar icons. */
     val isLight: Boolean get() = this == Light || this == Paper
+
+    /** True for the themes whose pages show a [FrameBackdrop] in place of one flat colour. */
+    val isGradient: Boolean get() = this == Indigo || this == Sunset || this == Ocean || this == Emerald || this == Aurora
 }
 
 /** The colour of the primary pill, the tab selection pill, progress lines and chips. */
@@ -134,17 +153,37 @@ data class FrameLook(
     }
 }
 
+/**
+ * One coat of a page background: the flat [canvas], or [backdrop] where the theme has one, laid on at [alpha].
+ * A settled theme has one whole coat. A theme change in flight has the coats it is fading between.
+ */
+@Immutable
+internal class CanvasCoat(val canvas: Color, val backdrop: FrameBackdrop?, val alpha: Float)
+
 /** Every colour of one theme and accent. Read the one in force through [FrameTheme.colors]. */
 @Immutable
 class FramePalette internal constructor(
     /** True on a light canvas, for the few things that differ in kind and not only in colour. */
     val isLight: Boolean,
-    /** Page background, and the tint of every glass surface. */
+    /**
+     * The one flat colour of the page: its background on a plain theme, and the tint of every glass surface. On a
+     * gradient theme it stands in for [backdrop] wherever one colour is needed, and in power saving. A page paints
+     * its background with `Modifier.frameCanvas()`, never with this colour.
+     */
     val canvas: Color,
-    /** Chips, fields, dropdowns and image placeholders. */
+    /** The picture behind the pages of a gradient theme, or null on a theme with a flat [canvas]. */
+    val backdrop: FrameBackdrop?,
+    /**
+     * Chips, fields, dropdowns and image placeholders. On a gradient theme it is a light wash that lets the
+     * backdrop through: use [solidElevated] where the surface must hide what is under it.
+     */
     val elevated: Color,
-    /** Grouped cards, such as Settings. */
+    /** Grouped cards, such as Settings. A wash on a gradient theme, as [elevated] is: see [solidCard]. */
     val card: Color,
+    /** [elevated] as an opaque colour: the wash over [canvas] on a gradient theme, and [elevated] itself elsewhere. */
+    val solidElevated: Color,
+    /** [card] as an opaque colour, for a surface that must hide what is under it, such as a row lifted by a finger. */
+    val solidCard: Color,
     /** Main text and icons on the canvas and on glass. */
     val content: Color,
     /** Secondary text on the canvas and on glass. */
@@ -190,7 +229,12 @@ class FramePalette internal constructor(
     private val rowLimit: Float,
     /** The look this palette draws, to find the same theme with another accent. */
     internal val look: FrameLook,
+    /** What a page background is made of while a theme change fades, bottom coat first. Null once it has settled. */
+    private val fadingCoats: List<CanvasCoat>? = null,
 ) {
+    /** What `Modifier.frameCanvas()` paints, bottom coat first. The bottom one is always painted whole. */
+    internal val coats: List<CanvasCoat> = fadingCoats ?: listOf(CanvasCoat(canvas, backdrop, 1f))
+
     /** The backdrop level glass must hold for [text] to read: a ceiling on a dark theme, a floor on a light one. */
     internal fun glassLimit(text: GlassText): Float = when (text) {
         GlassText.Content -> contentLimit
@@ -203,8 +247,11 @@ class FramePalette internal constructor(
     internal fun toward(to: FramePalette, fraction: Float): FramePalette = FramePalette(
         isLight = to.isLight,
         canvas = lerp(canvas, to.canvas, fraction),
-        elevated = lerp(elevated, to.elevated, fraction),
-        card = lerp(card, to.card, fraction),
+        backdrop = to.backdrop,
+        elevated = surfaceToward(elevated, solidElevated, to.elevated, to.solidElevated, to, fraction),
+        card = surfaceToward(card, solidCard, to.card, to.solidCard, to, fraction),
+        solidElevated = lerp(solidElevated, to.solidElevated, fraction),
+        solidCard = lerp(solidCard, to.solidCard, fraction),
         content = lerp(content, to.content, fraction),
         secondaryContent = lerp(secondaryContent, to.secondaryContent, fraction),
         accent = lerp(accent, to.accent, fraction),
@@ -234,7 +281,29 @@ class FramePalette internal constructor(
         secondaryLimit = to.secondaryLimit,
         rowLimit = to.rowLimit,
         look = to.look,
+        // The new background comes in over the old one. A fade taken over half way keeps what it was made of, so
+        // nothing jumps, and only the newest few coats are kept: a coat that deep under the others is not seen.
+        fadingCoats = (coats + CanvasCoat(to.canvas, to.backdrop, fraction)).takeLast(MaxCoats),
     )
+
+    // A surface on its way between an opaque colour and a wash, or between two washes. Blending the two stored
+    // colours would pass through a half-opaque grey, a flash on every card. So the colour is the one that, at the
+    // alpha of this frame, shows over the canvas of this frame what a plain blend of the two solid surfaces shows.
+    private fun surfaceToward(from: Color, fromSolid: Color, to: Color, toSolid: Color, target: FramePalette, fraction: Float): Color {
+        if (from.alpha >= 1f && to.alpha >= 1f) return lerp(from, to, fraction)
+        // The two ends are the stored colours themselves: working a thin wash back out of what it shows rounds it.
+        if (fraction <= 0f) return from
+        if (fraction >= 1f) return to
+        val alpha = lerp(from.alpha, to.alpha, fraction)
+        val ground = lerp(canvas, target.canvas, fraction)
+        val shown = lerp(fromSolid, toSolid, fraction)
+        fun lift(shown: Float, ground: Float) = ((shown - ground * (1f - alpha)) / alpha).coerceIn(0f, 1f)
+        return Color(lift(shown.red, ground.red), lift(shown.green, ground.green), lift(shown.blue, ground.blue), alpha)
+    }
+
+    private companion object {
+        const val MaxCoats = 3
+    }
 }
 
 /** Text and icons over art and its dark scrims, which keep their look in every theme. */
@@ -254,7 +323,38 @@ internal class ThemeSpec(
     val ink: Color,
     /** The accent this theme shows when the owner picked none. */
     val accent: AccentTones,
-)
+    /** The picture behind the pages, on a gradient theme. [elevated] and [card] are then washes over it. */
+    val backdrop: FrameBackdrop? = null,
+) {
+    /**
+     * What a page of this theme can have behind its content, as opaque colours: the canvas, and on a gradient
+     * theme the parts of the backdrop that are hardest on text and on rims, its brightest and its darkest.
+     * Contrast follows luminance, so what holds at both ends holds on everything between them.
+     */
+    val grounds: List<Color> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        // Worked out when a palette of this theme is first built, so a theme nobody picked costs the app nothing.
+        if (backdrop == null) {
+            listOf(canvas)
+        } else {
+            val byLuminance = backdrop.samples(GroundColumns, GroundRows).distinct().sortedBy { it.luminance() }
+            (listOf(canvas) + byLuminance.take(GroundEnds) + byLuminance.takeLast(GroundEnds)).distinct()
+        }
+    }
+
+    /** Every surface text can sit on: each of [grounds] bare, under the raised surface and under a card. */
+    val surfaces: List<Color> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        grounds.flatMap { listOf(it, elevated.over(it), card.over(it)) }.distinct()
+    }
+
+    private companion object {
+        const val GroundColumns = 13
+        const val GroundRows = 25
+        const val GroundEnds = 4
+    }
+}
+
+/** This colour as it shows on the opaque [ground]: itself when it is opaque, which no blend may round. */
+internal fun Color.over(ground: Color): Color = if (alpha >= 1f) this else compositeOver(ground)
 
 /**
  * One accent: its tone for dark themes, which is also what marks on art take, and its tone for light themes.
@@ -350,7 +450,108 @@ internal object FramePalettes {
                 accent = own(0xFF8A4B1F),
             )
         }
+        // The gradient themes of the storyboard of 2026-12-05. Each keeps the hues of its sketch, and is darker
+        // than the sketch by one factor for all of its colours: as drawn there, white text did not hold 4.5:1 on
+        // the bright corner of any of them. Here the brightest point of each picture sits at CIE lightness 33,
+        // where the text still reads on a card laid over it.
+        FrameThemeId.Indigo -> gradient(
+            canvas = 0xFF1F155B,
+            accent = 0xFFB3A4FF,
+            backdrop = backdrop(
+                top = 0xFF332480,
+                middleAt = 0.48f,
+                bottom = 0xFF0F0A33,
+                lean = WideLean,
+                glow(0xFF561DFF, 0.75f, 0.88f, 0.06f, 0.70f, 0.45f),
+                glow(0xFF0022DD, 0.55f, 0.00f, 0.62f, 0.75f, 0.50f),
+            ),
+        )
+        FrameThemeId.Sunset -> gradient(
+            canvas = 0xFF48173E,
+            accent = 0xFFFFB877,
+            backdrop = backdrop(
+                top = 0xFF241245,
+                middleAt = 0.46f,
+                bottom = 0xFF5F271A,
+                lean = NarrowLean,
+                glow(0xFF9B4300, 0.60f, 0.90f, 0.96f, 0.70f, 0.40f),
+                glow(0xFF2F00CC, 0.50f, 0.08f, 0.04f, 0.60f, 0.40f),
+            ),
+        )
+        FrameThemeId.Ocean -> gradient(
+            canvas = 0xFF091D4B,
+            accent = 0xFF63E3E8,
+            backdrop = backdrop(
+                top = 0xFF083041,
+                middleAt = 0.50f,
+                bottom = 0xFF060A26,
+                lean = WideLean,
+                glow(0xFF12797B, 0.55f, 0.90f, 0.04f, 0.70f, 0.42f),
+                glow(0xFF0026C5, 0.45f, 0.00f, 0.70f, 0.70f, 0.45f),
+            ),
+        )
+        FrameThemeId.Emerald -> gradient(
+            canvas = 0xFF07222A,
+            accent = 0xFF74EBBD,
+            backdrop = backdrop(
+                top = 0xFF09362E,
+                middleAt = 0.52f,
+                bottom = 0xFF040E14,
+                lean = WideLean,
+                glow(0xFF127D59, 0.50f, 0.12f, 0.04f, 0.70f, 0.42f),
+                glow(0xFF0C4B62, 0.45f, 1.00f, 0.75f, 0.70f, 0.45f),
+            ),
+        )
+        FrameThemeId.Aurora -> gradient(
+            canvas = 0xFF2B1655,
+            accent = 0xFF9AF1D2,
+            backdrop = backdrop(
+                top = 0xFF142055,
+                middleAt = 0.52f,
+                bottom = 0xFF0B0920,
+                lean = WideLean,
+                glow(0xFF0DA36D, 0.42f, 0.08f, 0.06f, 0.60f, 0.36f),
+                glow(0xFFCC0063, 0.38f, 0.96f, 0.52f, 0.70f, 0.42f),
+            ),
+        )
     }
+
+    // A run at 165 degrees on a phone screen goes this share of its way across the page, and one at 170 the
+    // narrower share: the two angles of the storyboard, said so that the picture is the same on any screen.
+    private const val WideLean = 0.1175f
+    private const val NarrowLean = 0.0805f
+
+    // The storyboard draws a light as a CSS radial gradient that is clear from 70% of its radius on.
+    private const val GlowReach = 0.7f
+
+    // Cards and chips of a gradient theme are glass over the picture: a light wash, the card the stronger one.
+    private val CardWash = Color.White.copy(alpha = 0.11f)
+    private val RaisedWash = Color.White.copy(alpha = 0.08f)
+
+    // A light as the storyboard writes it: its colour and strength, its centre, and its two CSS radii.
+    private fun glow(color: Long, alpha: Float, x: Float, y: Float, width: Float, height: Float) = BackdropGlow(
+        color = Color(color).copy(alpha = alpha),
+        centerX = x,
+        centerY = y,
+        radiusX = width * GlowReach,
+        radiusY = height * GlowReach,
+    )
+
+    // The middle colour of the run is the theme's canvas, so the flat colour of power saving, and the tint of the
+    // glass, is the one the eye already takes the page to be.
+    private fun backdrop(top: Long, middleAt: Float, bottom: Long, lean: Float, vararg glows: BackdropGlow) =
+        { canvas: Color -> FrameBackdrop(Color(top), canvas, Color(bottom), middleAt, lean, glows.toList()) }
+
+    private fun gradient(canvas: Long, accent: Long, backdrop: (Color) -> FrameBackdrop) = ThemeSpec(
+        isLight = false,
+        canvas = Color(canvas),
+        elevated = RaisedWash,
+        card = CardWash,
+        content = Color.White,
+        ink = Color.White,
+        accent = own(accent),
+        backdrop = backdrop(Color(canvas)),
+    )
 
     private fun dark(canvas: Long, elevated: Long, card: Long, content: Color, accent: AccentTones) = ThemeSpec(
         isLight = false,
@@ -476,14 +677,16 @@ internal object FramePalettes {
 
     private fun build(spec: ThemeSpec, accent: AccentTones, look: FrameLook): FramePalette {
         val light = spec.isLight
-        val surfaces = listOf(spec.canvas, spec.elevated, spec.card)
+        // One canvas on a plain theme. On a gradient theme every search below holds on the whole picture.
+        val grounds = spec.grounds
+        val surfaces = spec.surfaces
         val content = spec.content
         val ink = spec.ink
         val rowFill = ink.copy(alpha = if (light) 0.05f else 0.06f)
 
         fun readsAsText(color: Color) = surfaces.all { GlassContrast.reads(color, it) }
         // Chips sit on the canvas and on raised surfaces, washed with their own colour.
-        fun readsOnChips(color: Color) = listOf(spec.canvas, spec.elevated).all {
+        fun readsOnChips(color: Color) = grounds.flatMap { listOf(it, spec.elevated.over(it)) }.all {
             GlassContrast.reads(color, color.copy(alpha = ChipFill).compositeOver(it))
         }
 
@@ -497,10 +700,10 @@ internal object FramePalettes {
         // Secondary text is 70% where that reads, and stronger where it would drop under the contrast rule: on a
         // surface, on a row of a sheet that has turned solid, or on a list row picked in selection mode, which is
         // the canvas under a wash of the accent.
-        val sheetRow = rowFill.compositeOver(spec.canvas)
-        val pickedRow = tone.copy(alpha = ChipFill).compositeOver(spec.canvas)
+        val sheetRows = grounds.map { rowFill.compositeOver(it) }
+        val pickedRows = grounds.map { tone.copy(alpha = ChipFill).compositeOver(it) }
         var soft = SecondaryAlpha
-        while (soft < 1f && !(surfaces + sheetRow + pickedRow).all { GlassContrast.reads(content.copy(alpha = soft), it) }) {
+        while (soft < 1f && !(surfaces + sheetRows + pickedRows).all { GlassContrast.reads(content.copy(alpha = soft), it) }) {
             soft += SecondaryAlphaStep
         }
         val secondary = content.copy(alpha = soft.coerceAtMost(1f))
@@ -523,8 +726,11 @@ internal object FramePalettes {
         return FramePalette(
             isLight = light,
             canvas = spec.canvas,
+            backdrop = spec.backdrop,
             elevated = spec.elevated,
             card = spec.card,
+            solidElevated = spec.elevated.over(spec.canvas),
+            solidCard = spec.card.over(spec.canvas),
             content = content,
             secondaryContent = secondary,
             accent = tone,
@@ -536,11 +742,11 @@ internal object FramePalettes {
             error = error,
             onError = GlassContrast.readableOn(error),
             warning = warning,
-            hairline = rim(ink, if (light) 0.07f else 0.08f, spec.canvas, HairlineRatio),
-            outline = rim(ink, 0.24f, spec.canvas, OutlineRatio),
-            outlineVariant = rim(ink, 0.12f, spec.canvas, SoftOutlineRatio),
+            hairline = rim(ink, if (light) 0.07f else 0.08f, grounds, HairlineRatio),
+            outline = rim(ink, 0.24f, grounds, OutlineRatio),
+            outlineVariant = rim(ink, 0.12f, grounds, SoftOutlineRatio),
             rowFill = rowFill,
-            track = rim(ink, 0.12f, spec.canvas, SoftOutlineRatio),
+            track = rim(ink, 0.12f, grounds, SoftOutlineRatio),
             shimmer = if (light) Color.White.copy(alpha = 0.60f) else ink.copy(alpha = 0.07f),
             scrim = Color.Black.copy(alpha = if (light) 0.32f else 0.55f),
             tabPill = when {
@@ -556,15 +762,17 @@ internal object FramePalettes {
             contentLimit = contentLimit,
             dangerLimit = if (light) max(contentLimit, errorLimit) else min(contentLimit, errorLimit),
             secondaryLimit = GlassContrast.limit(secondary, spec.canvas, light),
-            rowLimit = GlassContrast.limit(secondary, spec.canvas, light, rowFill),
+            // On a gradient theme a chip or a card inside a sheet is a wash over the glass, stronger than a row,
+            // so the sheet is held dense enough for the strongest of them.
+            rowLimit = GlassContrast.limit(secondary, spec.canvas, light, if (spec.backdrop == null) rowFill else spec.card),
             look = look,
         )
     }
 
-    // The ink at [alpha], or as much stronger as it takes to stand [ratio] apart from the canvas.
-    private fun rim(ink: Color, alpha: Float, canvas: Color, ratio: Float): Color {
+    // The ink at [alpha], or as much stronger as it takes to stand [ratio] apart from everything a page has behind it.
+    private fun rim(ink: Color, alpha: Float, grounds: List<Color>, ratio: Float): Color {
         var a = alpha
-        while (a < MaxRim && !GlassContrast.reads(ink.copy(alpha = a), canvas, ratio)) a += RimStep
+        while (a < MaxRim && !grounds.all { GlassContrast.reads(ink.copy(alpha = a), it, ratio) }) a += RimStep
         return ink.copy(alpha = a)
     }
 

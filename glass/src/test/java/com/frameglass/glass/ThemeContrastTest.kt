@@ -24,7 +24,7 @@ class ThemeContrastTest {
         val anyColours = listOf(0xFFFF0000, 0xFF0000FF, 0xFFFFFF00, 0xFF00FF00, 0xFF808080, 0xFF000000, 0xFFFFFFFF)
             .map { it.toInt() }
 
-        // The eight ready themes with their own accent, each of the eight accents, and any colour.
+        // The ready themes, plain and gradient, with their own accent, each of the eight accents, and any colour.
         val ready: List<FramePalette> = FrameThemeId.entries.flatMap { theme ->
             val named = (listOf<FrameAccent?>(null) + FrameAccent.entries).map { FramePalettes.of(theme, it) }
             named + anyColours.map { FramePalettes.of(FrameLook(theme = theme, accentArgb = it)) }
@@ -51,11 +51,31 @@ class ThemeContrastTest {
         }
         val all = ready + custom
         val backdrops = listOf(0, 64, 127, 191, 255).map { Color(it, it, it) }
+        val gradients = FrameThemeId.entries.filter { it.isGradient }
+
+        // A gradient theme is held to the rule on its whole picture: a grid finer than the one its palette was
+        // built on, with both lights at full strength, and the centre of each light. One list per backdrop.
+        const val gridColumns = 21
+        const val gridRows = 41
+        private val pictures = HashMap<FrameBackdrop, List<Color>>()
+        fun picture(backdrop: FrameBackdrop): List<Color> =
+            pictures.getOrPut(backdrop) { backdrop.samples(gridColumns, gridRows).distinct() }
     }
 
     private fun FramePalette.name() = look.toString()
 
-    private fun FramePalette.surfaces() = listOf(canvas, elevated, card)
+    /**
+     * Everything a page of this theme can have behind its content, as opaque colours: the canvas, which is the
+     * whole page of a plain theme and of a gradient theme in power saving, and every sample of a backdrop.
+     */
+    private fun FramePalette.grounds(): List<Color> = listOf(canvas) + backdrop?.let(::picture).orEmpty()
+
+    /** The raised surface over each ground. On a plain theme it is opaque, so this is the one colour it is. */
+    private fun FramePalette.raised(): List<Color> = grounds().map { elevated.over(it) }.distinct()
+
+    /** Every surface text sits on: each ground bare, under the raised surface and under a card. */
+    private fun FramePalette.surfaces(): List<Color> =
+        grounds().flatMap { listOf(it, elevated.over(it), card.over(it)) }.distinct()
 
     private fun assertReads(what: String, front: Color, back: Color, minimum: Float = GlassContrast.MinRatio) {
         val solid = if (front.alpha < 1f) front.compositeOver(back) else front
@@ -166,6 +186,129 @@ class ThemeContrastTest {
         check(FrameThemeId.Coffee, 0xFF18130F, 0xFF261E17, 0xFFFFB13B)
         check(FrameThemeId.Light, 0xFFF5F4F1, 0xFFFFFFFF, 0xFF141414, isLight = true)
         check(FrameThemeId.Paper, 0xFFF3EBDD, 0xFFFBF5EA, 0xFF8A4B1F, isLight = true)
+    }
+
+    @Test
+    fun theGradientThemesAreTheFiveOfTheStoryboard() {
+        assertEquals(
+            listOf(FrameThemeId.Indigo, FrameThemeId.Sunset, FrameThemeId.Ocean, FrameThemeId.Emerald, FrameThemeId.Aurora),
+            gradients,
+        )
+        // Each with the accent the storyboard drew on it, as the fill of its pills.
+        val accents = mapOf(
+            FrameThemeId.Indigo to 0xFFB3A4FF,
+            FrameThemeId.Sunset to 0xFFFFB877,
+            FrameThemeId.Ocean to 0xFF63E3E8,
+            FrameThemeId.Emerald to 0xFF74EBBD,
+            FrameThemeId.Aurora to 0xFF9AF1D2,
+        )
+        for (theme in FrameThemeId.entries) {
+            val palette = FramePalettes.of(theme)
+            assertEquals("$theme", theme.isGradient, palette.backdrop != null)
+            if (!theme.isGradient) {
+                // A plain theme is what it was: opaque surfaces, and one coat of its canvas for a background.
+                assertEquals("$theme", palette.elevated, palette.solidElevated)
+                assertEquals("$theme", palette.card, palette.solidCard)
+                assertEquals("$theme", 1f, palette.card.alpha)
+                continue
+            }
+            assertFalse("$theme", theme.isLight)
+            assertFalse("$theme", palette.isLight)
+            assertEquals("$theme accent", Color(accents.getValue(theme)), palette.accentFill)
+            val backdrop = palette.backdrop!!
+            assertEquals("$theme", 2, backdrop.glows.size)
+            // The run goes from its top colour through the canvas to its bottom colour, corner to corner.
+            assertEquals("$theme", backdrop.top.toArgb(), backdrop.baseAt(0f, 0f).toArgb())
+            assertEquals("$theme", palette.canvas, backdrop.middle)
+            assertEquals("$theme", backdrop.bottom.toArgb(), backdrop.baseAt(1f, 1f).toArgb())
+            val middleY = (backdrop.middleAt - backdrop.lean * 0.5f) / (1f - backdrop.lean)
+            assertEquals("$theme", palette.canvas.toArgb(), backdrop.baseAt(0.5f, middleY).toArgb())
+            // Cards and chips are glass over the picture: light washes, the card the stronger, each with an
+            // opaque twin for the places that must hide what is under them.
+            assertTrue("$theme", palette.card.alpha < 0.2f && palette.elevated.alpha < palette.card.alpha)
+            assertEquals("$theme", 1f, palette.solidCard.alpha)
+            assertEquals("$theme", palette.card.compositeOver(palette.canvas).toArgb(), palette.solidCard.toArgb())
+            assertEquals("$theme", palette.elevated.compositeOver(palette.canvas).toArgb(), palette.solidElevated.toArgb())
+        }
+    }
+
+    @Test
+    fun everyTextReadsOnEveryPartOfEveryGradient() {
+        // The hard rule of the gradient themes, said once in full: the backdrop on a grid, its two lights at full
+        // strength, bare and under the washes of a chip and of a card, and every text colour the palette offers.
+        for (palette in ready.filter { it.backdrop != null }) {
+            val backdrop = palette.backdrop!!
+            val texts = listOf(
+                "content" to palette.content,
+                "secondary" to palette.secondaryContent,
+                "accent" to palette.accent,
+                "error" to palette.error,
+                "warning" to palette.warning,
+            )
+            for (row in 0 until gridRows) {
+                for (column in 0 until gridColumns) {
+                    val x = column / (gridColumns - 1f)
+                    val y = row / (gridRows - 1f)
+                    val bare = backdrop.colorAt(x, y)
+                    for (surface in listOf(bare, palette.elevated.compositeOver(bare), palette.card.compositeOver(bare))) {
+                        for ((name, text) in texts) {
+                            assertReads("${palette.name()} $name at $x, $y over ${hex(surface)}", text, surface)
+                        }
+                    }
+                }
+            }
+            // In power saving the page is the flat canvas, with the same washes over it.
+            for (surface in listOf(palette.canvas, palette.solidElevated, palette.solidCard)) {
+                for ((name, text) in texts) assertReads("${palette.name()} $name in power saving", text, surface)
+            }
+        }
+    }
+
+    @Test
+    fun aLightOfABackdropIsStrongestAtItsCentreAndGoneAtItsEdge() {
+        for (theme in gradients) {
+            val backdrop = FramePalettes.of(theme).backdrop!!
+            for (glow in backdrop.glows) {
+                assertEquals("$theme", glow.color.alpha, glow.alphaAt(glow.centerX, glow.centerY), 0.0001f)
+                assertEquals("$theme", 0f, glow.alphaAt(glow.centerX + glow.radiusX, glow.centerY), 0.0001f)
+                assertEquals("$theme", 0f, glow.alphaAt(glow.centerX, glow.centerY - glow.radiusY * 1.5f), 0f)
+                val half = glow.alphaAt(glow.centerX, glow.centerY + glow.radiusY / 2f)
+                assertEquals("$theme", glow.color.alpha / 2f, half, 0.0001f)
+            }
+            // The samples reach all four corners, and the centres of the lights, where the picture is brightest.
+            val samples = backdrop.samples(3, 3)
+            assertEquals(9 + backdrop.glows.size, samples.size)
+            assertEquals(backdrop.colorAt(0f, 0f), samples.first())
+            assertEquals(backdrop.colorAt(1f, 1f), samples[8])
+        }
+    }
+
+    @Test
+    fun theGradientsKeepTheHuesOfTheStoryboardAndAreDarker() {
+        // As drawn on the board, white text did not hold on the bright corner of any of the five. Each was made
+        // darker by one factor for all of its colours, which keeps what the hue circle says of every one of them.
+        fun hue(color: Color) = accentHueSaturation(color.toArgb()).first
+        val sketch = mapOf(
+            FrameThemeId.Indigo to listOf(0xFF4B36BE, 0xFF2B1D80, 0xFF140D44, 0xFF9673FF, 0xFF3C5AFF),
+            FrameThemeId.Sunset to listOf(0xFF3A1C6E, 0xFF7B2869, 0xFFA8452F, 0xFFFF9646, 0xFF7850FF),
+            FrameThemeId.Ocean to listOf(0xFF0C4B66, 0xFF0E2C70, 0xFF090F36, 0xFF1ECDD2, 0xFF325AFF),
+            FrameThemeId.Emerald to listOf(0xFF0F5A4C, 0xFF0B3542, 0xFF06151E, 0xFF32E1A5, 0xFF1482AA),
+            FrameThemeId.Aurora to listOf(0xFF1B2C74, 0xFF3A1D73, 0xFF0F0C2B, 0xFF3CF0AF, 0xFFFF5AAA),
+        )
+        for (theme in gradients) {
+            val backdrop = FramePalettes.of(theme).backdrop!!
+            val drawn = listOf(backdrop.top, backdrop.middle, backdrop.bottom) + backdrop.glows.map { it.color.copy(alpha = 1f) }
+            for ((wanted, colour) in sketch.getValue(theme).map { Color(it) }.zip(drawn)) {
+                val apart = kotlin.math.abs(hue(wanted) - hue(colour)).let { if (it > 180f) 360f - it else it }
+                assertTrue("$theme ${hex(colour)} for ${hex(wanted)} is $apart degrees off", apart <= 6f)
+                assertTrue("$theme ${hex(colour)}", ThemeMath.lightness(colour) < ThemeMath.lightness(wanted))
+            }
+            // The brightest point of the picture is where a card can still carry secondary text without it
+            // having to turn as strong as the main text.
+            val brightest = picture(backdrop).maxOf { ThemeMath.lightness(it) }
+            assertTrue("$theme brightest point is $brightest", brightest <= 34f)
+            assertTrue("$theme", FramePalettes.of(theme).secondaryContent.alpha <= 0.85f)
+        }
     }
 
     @Test
@@ -297,7 +440,7 @@ class ThemeContrastTest {
     @Test
     fun theSelectedChipKeepsItsText() {
         for (palette in all) {
-            for (surface in listOf(palette.canvas, palette.elevated)) {
+            for (surface in palette.grounds() + palette.raised()) {
                 val chip = palette.accent.copy(alpha = 0.12f).compositeOver(surface)
                 assertReads("${palette.name()} chip", palette.accent, chip)
             }
@@ -307,16 +450,20 @@ class ThemeContrastTest {
     @Test
     fun rimsAndSelectionMarksShowOnEveryTheme() {
         for (palette in all) {
-            assertReads("${palette.name()} hairline", palette.hairline, palette.canvas, 1.1f)
-            assertReads("${palette.name()} outline", palette.outline, palette.canvas, 1.7f)
-            assertReads("${palette.name()} soft outline", palette.outlineVariant, palette.canvas, 1.25f)
-            assertReads("${palette.name()} track", palette.track, palette.canvas, 1.25f)
+            for (ground in palette.grounds()) {
+                assertReads("${palette.name()} hairline", palette.hairline, ground, 1.1f)
+                assertReads("${palette.name()} outline", palette.outline, ground, 1.7f)
+                assertReads("${palette.name()} soft outline", palette.outlineVariant, ground, 1.25f)
+                assertReads("${palette.name()} track", palette.track, ground, 1.25f)
+            }
             // The ring and the check of a selected swatch, and a progress line on its track.
             for (surface in palette.surfaces()) {
                 assertReads("${palette.name()} ring", palette.accent, surface, GlassContrast.MinLargeRatio)
             }
-            val track = palette.track.compositeOver(palette.elevated)
-            assertReads("${palette.name()} progress", palette.accent, track, GlassContrast.MinLargeRatio)
+            for (raised in palette.raised()) {
+                val track = palette.track.compositeOver(raised)
+                assertReads("${palette.name()} progress", palette.accent, track, GlassContrast.MinLargeRatio)
+            }
         }
     }
 
@@ -324,12 +471,14 @@ class ThemeContrastTest {
     fun aPickedRowKeepsItsTextUnderTheAccentWash() {
         // Selection mode lays 12% of the accent over a whole list row, which sits on the canvas, and rims it.
         for (palette in all) {
-            val row = palette.accent.copy(alpha = 0.12f).compositeOver(palette.canvas)
-            assertReads("${palette.name()} text on a picked row", palette.content, row)
-            assertReads("${palette.name()} secondary on a picked row", palette.secondaryContent, row)
+            for (ground in palette.grounds()) {
+                val row = palette.accent.copy(alpha = 0.12f).compositeOver(ground)
+                assertReads("${palette.name()} text on a picked row", palette.content, row)
+                assertReads("${palette.name()} secondary on a picked row", palette.secondaryContent, row)
+                assertReads("${palette.name()} row rim", palette.accent.copy(alpha = 0.56f), ground, 1.7f)
+            }
             // The fact chips of a row are raised surfaces of their own and keep their text.
-            assertReads("${palette.name()} chip on a picked row", palette.content, palette.elevated)
-            assertReads("${palette.name()} row rim", palette.accent.copy(alpha = 0.56f), palette.canvas, 1.7f)
+            for (raised in palette.raised()) assertReads("${palette.name()} chip on a picked row", palette.content, raised)
         }
     }
 
@@ -411,6 +560,13 @@ class ThemeContrastTest {
                             palette.secondaryContent,
                             palette.rowFill.compositeOver(surface),
                         )
+                        // On a gradient theme the chips and cards of a sheet are washes over its glass.
+                        if (palette.backdrop != null) {
+                            for (wash in listOf(palette.elevated, palette.card)) {
+                                assertReads("$kind wash ${palette.name()} over $level", palette.secondaryContent, wash.compositeOver(surface))
+                                assertReads("$kind wash ${palette.name()} over $level", palette.content, wash.compositeOver(surface))
+                            }
+                        }
                         // Below Android 13, and with no blur slot free, a sheet is the plain canvas.
                         assertReads(
                             "$kind flat row ${palette.name()}",
@@ -598,6 +754,73 @@ class ThemeContrastTest {
         assertTrue(start.isLight)
         assertEquals(to.glassLevel, start.glassLevel)
         assertEquals(to.glassLimit(GlassText.Rows), start.glassLimit(GlassText.Rows))
+    }
+
+    @Test
+    fun aFadeToAGradientThemeBringsItsBackdropInOverTheOldBackground() {
+        val black = FramePalettes.of(FrameThemeId.Black)
+        val indigo = FramePalettes.of(FrameThemeId.Indigo)
+        val ocean = FramePalettes.of(FrameThemeId.Ocean)
+        // A settled theme is one whole coat of what it is.
+        assertEquals(1, black.coats.size)
+        assertNull(black.coats.single().backdrop)
+        assertSame(indigo.backdrop, indigo.coats.single().backdrop)
+        assertEquals(1f, indigo.coats.single().alpha)
+
+        val half = black.toward(indigo, 0.5f)
+        assertEquals(2, half.coats.size)
+        assertEquals(black.canvas, half.coats[0].canvas)
+        assertNull(half.coats[0].backdrop)
+        assertSame(indigo.backdrop, half.coats[1].backdrop)
+        assertEquals(0.5f, half.coats[1].alpha)
+        // And the other way, and between two gradients: the old picture stays whole under the new one.
+        val back = indigo.toward(black, 0.25f)
+        assertSame(indigo.backdrop, back.coats[0].backdrop)
+        assertNull(back.coats[1].backdrop)
+        assertEquals(0.25f, back.coats[1].alpha)
+        val across = indigo.toward(ocean, 0.75f)
+        assertSame(indigo.backdrop, across.coats[0].backdrop)
+        assertSame(ocean.backdrop, across.coats[1].backdrop)
+
+        // A fade taken over half way keeps what it was made of, and never grows past a few coats.
+        var mixed = half
+        repeat(6) { mixed = mixed.toward(if (it % 2 == 0) ocean else indigo, 0.5f) }
+        assertEquals(3, mixed.coats.size)
+        // Between two plain themes nothing has a backdrop, so the page is the one blended colour it always was.
+        assertTrue(black.toward(FramePalettes.of(FrameThemeId.Coffee), 0.5f).coats.all { it.backdrop == null })
+    }
+
+    @Test
+    fun cardsCrossBetweenSolidAndWashWithoutAFlash() {
+        // A card goes from an opaque colour to a wash, or back. At every step what it shows over the canvas of that
+        // step lies between what it showed before and what it shows after: no frame is lighter or darker than both.
+        val pairs = listOf(
+            FrameThemeId.Black to FrameThemeId.Indigo,
+            FrameThemeId.Sunset to FrameThemeId.Coffee,
+            FrameThemeId.Light to FrameThemeId.Aurora,
+            FrameThemeId.Emerald to FrameThemeId.Paper,
+            FrameThemeId.Indigo to FrameThemeId.Ocean,
+        )
+        for ((first, second) in pairs) {
+            val from = FramePalettes.of(first)
+            val to = FramePalettes.of(second)
+            for (surface in listOf<(FramePalette) -> Pair<Color, Color>>({ it.card to it.solidCard }, { it.elevated to it.solidElevated })) {
+                val low = minOf(surface(from).second.luminance(), surface(to).second.luminance())
+                val high = maxOf(surface(from).second.luminance(), surface(to).second.luminance())
+                for (step in 0..20) {
+                    val frame = from.toward(to, step / 20f)
+                    val shown = surface(frame).first.over(frame.canvas).luminance()
+                    assertTrue("$first to $second at $step: $shown outside $low..$high", shown >= low - 0.004f && shown <= high + 0.004f)
+                    assertEquals(1f, surface(frame).second.alpha)
+                }
+                assertEquals(surface(from).first.over(from.canvas).toArgb(), surface(from.toward(to, 0f)).first.over(from.canvas).toArgb())
+                assertEquals(surface(to).first.toArgb(), surface(from.toward(to, 1f)).first.toArgb())
+            }
+        }
+        // Between two plain themes a surface is the plain blend it always was.
+        val coffee = FramePalettes.of(FrameThemeId.Coffee)
+        val paper = FramePalettes.of(FrameThemeId.Paper)
+        assertEquals(androidx.compose.ui.graphics.lerp(coffee.card, paper.card, 0.5f), coffee.toward(paper, 0.5f).card)
     }
 
     @Test

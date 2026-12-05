@@ -14,8 +14,13 @@ import kotlinx.coroutines.flow.Flow
 enum class ThemeMode { SYSTEM, DARK, LIGHT }
 
 /**
- * The look the owner picked: one of the eight ready themes, or [CUSTOM], which is built from
- * AppSettings.customHue, customShade and customSurface. LIGHT and PAPER are the light ones.
+ * The look the owner picked: one of the ready themes, or [CUSTOM], which is built from
+ * AppSettings.customHue, customShade and customSurface. LIGHT and PAPER are the light ones. INDIGO to AURORA are
+ * the gradient themes of 2026-12-05, whose pages show a picture of two or three colours in place of one.
+ *
+ * A name is what is stored, so one never changes. A stored name this build does not know, as a later build might
+ * write, reads as [DEFAULT] from the settings file. A backup that holds one is refused whole, as a backup with any
+ * unknown name is.
  */
 enum class ThemeId {
     BLACK,
@@ -26,6 +31,11 @@ enum class ThemeId {
     COFFEE,
     LIGHT,
     PAPER,
+    INDIGO,
+    SUNSET,
+    OCEAN,
+    EMERALD,
+    AURORA,
     CUSTOM,
     ;
 

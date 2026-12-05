@@ -28,6 +28,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -71,6 +72,11 @@ fun FrameThemeId.label(): String = stringResource(
         FrameThemeId.Coffee -> R.string.glass_theme_coffee
         FrameThemeId.Light -> R.string.glass_theme_light
         FrameThemeId.Paper -> R.string.glass_theme_paper
+        FrameThemeId.Indigo -> R.string.glass_theme_indigo
+        FrameThemeId.Sunset -> R.string.glass_theme_sunset
+        FrameThemeId.Ocean -> R.string.glass_theme_ocean
+        FrameThemeId.Emerald -> R.string.glass_theme_emerald
+        FrameThemeId.Aurora -> R.string.glass_theme_aurora
     },
 )
 
@@ -188,7 +194,7 @@ fun ThemeAccentSwatch(
     val tone = FramePalettes.withAccent(FrameTheme.colors, accent = null)
     AccentDot(stringResource(R.string.glass_accent_theme), tone, selected, onClick, modifier) {
         Canvas(Modifier.fillMaxSize().clip(CircleShape)) {
-            drawRect(tone.elevated)
+            drawRect(tone.solidElevated)
             // The split leans the same way in both directions, so the accent half is always the lower one.
             drawArc(tone.accentFill, startAngle = -45f, sweepAngle = 180f, useCenter = true)
             // The check is drawn in the colour that reads on the accent, so it gets the accent under all of it.
@@ -262,16 +268,23 @@ private fun AccentDot(
 @Composable
 private fun HomePicture(palette: FramePalette) {
     val rim = FrameTheme.colors.hairline
-    Canvas(
+    Box(
         Modifier
             .fillMaxWidth()
             .aspectRatio(SwatchRatio)
             .clip(PictureShape)
-            .border(0.5.dp, rim, PictureShape),
-    ) {
-        val rtl = layoutDirection == LayoutDirection.Rtl
-        scale(scaleX = if (rtl) -1f else 1f, scaleY = 1f) { miniHome(palette) }
-    }
+            .border(0.5.dp, rim, PictureShape)
+            .drawWithCache {
+                // A gradient theme shows as its own backdrop in small, which is how it is told from the others.
+                val backdrop = palette.backdrop?.takeUnless { size.isEmpty() }?.let { BackdropPaint(it, size) }
+                val rtl = layoutDirection == LayoutDirection.Rtl
+                onDrawBehind {
+                    // The backdrop is art and keeps its sides. The little Home over it mirrors with the language.
+                    if (backdrop == null) drawRect(palette.canvas) else backdrop.draw(this)
+                    scale(scaleX = if (rtl) -1f else 1f, scaleY = 1f) { miniHome(palette) }
+                }
+            },
+    )
 }
 
 // Home in miniature, in the same order as the real one: art fading into the canvas, title and meta
@@ -289,11 +302,11 @@ private fun DrawScope.miniHome(colors: FramePalette) {
         )
     }
 
-    drawRect(colors.canvas)
+    // The art fades into the page: into the canvas colour, or to nothing where the page is a picture.
     drawRect(
         brush = Brush.verticalGradient(
             0f to colors.elevated,
-            1f to colors.canvas,
+            1f to if (colors.backdrop == null) colors.canvas else colors.elevated.copy(alpha = 0f),
             endY = h * 0.5f,
         ),
         size = Size(w, h * 0.5f),
