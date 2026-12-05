@@ -55,6 +55,7 @@ import com.frameglass.glass.coverColoursShown
 import com.frameglass.glass.coverLights
 import com.frameglass.glass.dissolveIntoPage
 import com.frameglass.glass.frameCanvas
+import com.frameglass.glass.pillWidth
 import com.frameglass.glass.rememberCoverLights
 import com.frameglass.player.quick.Trailer
 import com.frameglass.player.quick.openTrailer
@@ -91,6 +92,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -178,7 +180,10 @@ private val SideMargin = FrameSpacing.S16
 private val BlockGap = FrameSpacing.S16
 private val SectionGap = FrameSpacing.S24
 private val MetaText = FrameType.Body.copy(fontWeight = FontWeight.W600)
-private const val PlayPillShare = 1.25f
+
+// The action row: Play, Save, the rating star and More, the last two round.
+private val RoundAction = FrameSpacing.S48
+private val ActionGap = FrameSpacing.S12
 
 // A poster standing in for the art: under half the width, and short enough that Play stays above the fold.
 private const val PosterWidthShare = 0.46f
@@ -538,7 +543,6 @@ private fun ActionRow(
     versions: GlassSheetState,
     rating: RatingSheet,
 ) {
-    val navigator = LocalNavigator.current
     val play = detail.play
     val label = when {
         play == null -> stringResource(R.string.app_unavailable)
@@ -546,29 +550,58 @@ private fun ActionRow(
         detail.playLabel != null -> stringResource(R.string.app_play_episode, bidiIsolate(detail.playLabel!!))
         else -> stringResource(R.string.app_play)
     }
-    Row(
-        modifier = Modifier
+    // Save is measured at the longer of its two labels, so the row does not move when it is tapped.
+    val playNeeds = pillWidth(label, icon = true)
+    val saveNeeds = max(
+        pillWidth(stringResource(R.string.app_save), icon = true),
+        pillWidth(stringResource(R.string.app_saved), icon = true),
+    )
+    BoxWithConstraints(
+        Modifier
             .fillMaxWidth()
             .padding(horizontal = SideMargin)
             .padding(top = BlockGap),
-        horizontalArrangement = Arrangement.spacedBy(FrameSpacing.S12),
+    ) {
+        // What Play and Save have between them: the row less the star, More and the gaps beside those two.
+        val room = maxWidth - (RoundAction + ActionGap) * 2
+        val widths = ActionRowRule.widths(room.value, ActionGap.value, playNeeds.value, saveNeeds.value, RoundAction.value)
+        ActionButtons(detail, library, fixMatch, remove, versions, rating, label, widths)
+    }
+}
+
+@Composable
+private fun ActionButtons(
+    detail: TitleDetail,
+    library: LibraryRepository,
+    fixMatch: GlassSheetState,
+    remove: GlassSheetState,
+    versions: GlassSheetState,
+    rating: RatingSheet,
+    playLabel: String,
+    widths: ActionRowRule.Widths,
+) {
+    val navigator = LocalNavigator.current
+    val play = detail.play
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(ActionGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         WhitePill(
-            text = label,
+            text = playLabel,
             onClick = { play?.let(navigator::play) },
-            modifier = Modifier.weight(PlayPillShare),
+            modifier = Modifier.width(widths.play.dp),
             icon = Icons.Rounded.PlayArrow,
             enabled = play != null,
         )
-        SaveButton(detail, library, Modifier.weight(1f))
+        SaveButton(detail, library, widths)
         // Owner request of 2026-11-29: the owner's own rating sits with the other personal marks.
         GlassIconButton(
             icon = if (detail.myRating == null) Icons.Rounded.StarOutline else Icons.Rounded.Star,
             contentDescription = stringResource(R.string.app_my_rating),
             onClick = { rating.open(detail.id, detail.name, detail.myRating) },
             modifier = Modifier.glassSheetOrigin(rating.sheet),
-            size = FrameSpacing.S48,
+            size = RoundAction,
         )
         Box {
             var open by remember { mutableStateOf(false) }
@@ -580,28 +613,35 @@ private fun ActionRow(
                     .glassSheetOrigin(fixMatch)
                     .glassSheetOrigin(remove)
                     .glassSheetOrigin(versions),
-                size = FrameSpacing.S48,
+                size = RoundAction,
             )
             OverflowMenu(detail, library, open, { open = false }, fixMatch, remove, versions)
         }
     }
 }
 
-/** Image 03: the outlined pill beside Play. It answers at once, then the library catches up. */
+/**
+ * Image 03: the outlined pill beside Play. It answers at once, then the library catches up. Where the row has no
+ * room for its label it is a round button with the same icon, and says the label to a screen reader
+ * ([ActionRowRule]): the label is never cut short.
+ */
 @Composable
-private fun SaveButton(detail: TitleDetail, library: LibraryRepository, modifier: Modifier = Modifier) {
+private fun SaveButton(detail: TitleDetail, library: LibraryRepository, widths: ActionRowRule.Widths) {
     val scope = rememberCoroutineScope()
     var saved by remember(detail.id, detail.favorite) { mutableStateOf(detail.favorite) }
-    OutlinePill(
-        text = stringResource(if (saved) R.string.app_saved else R.string.app_save),
-        onClick = {
-            saved = !saved
-            val wanted = saved
-            scope.launch { library.setFavorite(detail.id, wanted) }
-        },
-        modifier = modifier,
-        icon = if (saved) Icons.Rounded.Check else Icons.Rounded.Add,
-    )
+    val label = stringResource(if (saved) R.string.app_saved else R.string.app_save)
+    val icon = if (saved) Icons.Rounded.Check else Icons.Rounded.Add
+    val toggle = {
+        saved = !saved
+        val wanted = saved
+        scope.launch { library.setFavorite(detail.id, wanted) }
+        Unit
+    }
+    if (widths.saveAsIcon) {
+        GlassIconButton(icon = icon, contentDescription = label, onClick = toggle, size = RoundAction)
+    } else {
+        OutlinePill(text = label, onClick = toggle, modifier = Modifier.width(widths.save.dp), icon = icon)
+    }
 }
 
 @Composable
