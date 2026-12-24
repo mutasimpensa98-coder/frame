@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-24, after four owner requests: the phone's clock beside the player's time, resume for any video left midway, search in Settings, and a Trash page. Built, on the phone as 1.0.127 and checked there. Not published. See "This round: clock, resume, Settings search, Trash".
+Updated 2026-12-24, after four owner requests: the phone's clock beside the player's time, resume for any video left midway, search in Settings, and a Trash page. Built, on the phone as 1.0.127, checked there, and published on the owner's word. See "This round: clock, resume, Settings search, Trash".
 
 Updated 2026-12-05, after the owner sent a reference picture and asked for gradients of several colours and colours that react to what is on show. Storyboard approved, built, and on the phone as 1.0.126: five gradient themes, a background made of two colours of the cover on show, and a glow on the key controls. Database schema 9. Published as 1.0.126 on the owner's word. See "This round: gradients, cover colours and glow".
 

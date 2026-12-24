@@ -1,6 +1,6 @@
 # Next
 
-Updated 2026-12-24: clock, resume, Settings search and Trash are on `main` and on the phone as 1.0.127 (see `STATUS.md`, "This round: clock, resume, Settings search, Trash"). Items 278 to 283 of section 2. Not pushed, not published: the newest GitHub release is 1.0.126. Two decisions for the owner: auto-play and Next start a watched video from 0 and only a video the owner picks resumes; a watched film left midway stays out of Continue watching.
+Updated 2026-12-24: clock, resume, Settings search and Trash are on `main` and on the phone as 1.0.127 (see `STATUS.md`, "This round: clock, resume, Settings search, Trash"). Items 278 to 283 of section 2. Published on the owner's word as 1.0.127, the newest GitHub release. Two decisions for the owner: auto-play and Next start a watched video from 0 and only a video the owner picks resumes; a watched film left midway stays out of Continue watching.
 
 Updated 2026-12-05: gradients, cover colours and glow are on `main` and on the phone as 1.0.126 (see `STATUS.md`, "This round: gradients, cover colours and glow"). Items 271 to 277 of section 2. Published on the owner's word as 1.0.126, the newest GitHub release. It is also the first real test of the update from inside the app: a phone that still runs 1.0.124 should be told of it and install it. One decision for the owner: series pages are held darker than film pages by the contrast rule; to make them as strong, the selected season chip and picked rows need a solid fill there.
 
