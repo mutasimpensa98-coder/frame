@@ -1,5 +1,7 @@
 # Status
 
+Updated 2026-12-24, after four owner requests: the phone's clock beside the player's time, resume for any video left midway, search in Settings, and a Trash page. Built, on the phone as 1.0.127 and checked there. Not published. See "This round: clock, resume, Settings search, Trash".
+
 Updated 2026-12-05, after the owner sent a reference picture and asked for gradients of several colours and colours that react to what is on show. Storyboard approved, built, and on the phone as 1.0.126: five gradient themes, a background made of two colours of the cover on show, and a glow on the key controls. Database schema 9. Published as 1.0.126 on the owner's word. See "This round: gradients, cover colours and glow".
 
 Updated 2026-12-03, after the batch the owner chose on 2026-11-29 was built, merged into `main` and reviewed: playlists with shuffle and repeat, the player's buttons, volume boost and equaliser, what happens after a video ends, HDR headroom, the owner's own rating, Home rows, Library filters, and updates from inside the app. Database schema 8. Published as 1.0.124 on 2026-12-03 on the owner's word. On the phone since the same day (1.0.123, then 1.0.124): the installed library came through the upgrade from schema 6 to 8, and the Library filter sheet was seen working; the rest is not yet seen. See "This round: the batch of 2026-11-29".
@@ -520,6 +522,30 @@ The owner asked for a Continue watching widget and launcher shortcuts (waiver of
 Schema 5: `Title` gains `seriesStatus`, `nextAirDate`, `nextSeason`, `nextEpisode` and `trailerKey`, all nullable, through `STATEMENTS_4_5` and `MIGRATION_4_5`, registered in `FrameDb.open`. `MigrationSchemaTest` holds them against the exported `5.json`, and `tools/check_update.py` passes. The F-M11 purge clears them with the other TMDB fields. The backup format carries no TMDB text, so it is unchanged. A swipe to refresh refetches every TMDB title fetched more than 10 minutes before, which fills these fields for titles already in the library, and also every series whose announced date has passed. The TMDB details call now appends `videos` and sends `include_video_language`.
 
 `Api.kt` gained `TitleDetail.upcoming`, `TitleDetail.trailerKey`, `ContinueItem.upcoming`, `UpcomingEpisode`, `ResumeEntry`, `PickOption`, and `LibraryRepository.quickResume()`, `resumeChanges` and `tonightPool`, all with defaults.
+
+## This round: clock, resume, Settings search, Trash
+
+Owner requests of 2026-12-24. Built on branches `clock` and `settings-trash` (the second contains the first) and fast-forwarded into `main`. No schema change.
+
+**Clock in the player.** A small glass pill with a clock icon beside the position readout, in the phone's own 12 or 24 hour form. It is read when the controls appear and again at each minute boundary (`PlayerClock.millisToNextMinute`), and follows a clock or time-zone change, only while the controls show and the activity is resumed. When the row has no room it moves to the end of the title line (`ClockRoom`). Nothing in the pop-up. Switch: Settings › Playback › "Clock in the player", on by default (`playerClock`, in the Player plus block).
+
+**Resume any video.** Before, a video marked watched restarted from 0 when opened again, unless it was the last thing played in that run of the app; positions were always saved. Now (`WatchRules.resumeMs`) a saved position of at least 5 seconds and under the watched mark (90 %) resumes, watched or not; at or past the mark, after a natural end and after a hand mark it starts from the beginning. The same for "Open with" and the private folder. A watched item resumes only when the owner picks it (`ResumeStart`): auto-play, Next, Previous and a queue moving on start a watched item at 0. This overrides the brief's F-S3 "watched titles restart from 0", by the owner's request. When playback starts from a resumed position a pill "Start from the beginning" shows for 6 seconds above Skip intro. Home's Continue watching is unchanged: a watched film left midway does not appear there, and its Play pill on Details and the hero reads "Resume".
+
+**Search in Settings.** A search button in the top bar of Settings opens the app's search bar. It searches 99 settings on every page by title, hint and keywords, in both languages at once (`SettingsSearchRules`, on `SearchKeys.of`). A result names its page; a tap opens the page, scrolls to the row and flashes it. The index is the enum `Setting` (`settings/SettingsIndex.kt`): the pages' rows take their texts from it, and `SettingsIndexTest` fails on a settings row that is not in it, on an entry no page uses, and on a missing Arabic text. Settings that do not exist on this phone are left out (`Needs`, `PhoneFacts`).
+
+**Trash.** Deletes already went to the phone's MediaStore trash; Frame had no page for it. The new page (Settings › Media Manager › Trash, "Open Trash" on the delete result sheet, and Settings search) lists the videos in the phone's trash on every volume, with the original name, size, folder and days left, and the subtitles that were deleted with a video attached to it. Restore sets `IS_TRASHED = 0` (Android's own consent as the fallback) and asks for a scan; the scanner marks the old row available again, so progress and match come back. Delete for good and Empty trash go through the red sheet with count and size. `PhoneTrashImpl.run` reads the trash again before it acts and takes addresses only from rows that are in it, so it cannot touch a file that is not trashed. The private folder still has no trash.
+
+**Checks**: 2,099 unit tests run, 2,098 passed, 0 failed, 1 skipped. `tools/check_update.py` passed. Release build with no warnings.
+
+**Seen on the phone (1.0.127, installed in place by `fg.ps1 ship`)**:
+- Settings search: "clock" found "Clock in the player, in Playback"; the tap opened Playback scrolled to that row. "trash" found Trash in Media Manager.
+- Trash on One UI, with a test clip pushed for the purpose into a folder of its own: deleted in Folders, it appeared in Trash with its clean name, 808 kB, "30 days left" and its folder; Restore put the file back under its own name and the folder page showed it again; deleted again, Empty trash showed the red sheet naming that one video, and after the confirm the file was gone from storage and Trash was empty. The test folder was removed. The owner's trash was empty throughout, checked on storage.
+- Player: the clock pill read the phone's time beside "00:06 / 49:07", and "Start from the beginning" showed above Skip recap on a resumed episode.
+- No fatal error in the log.
+
+**Not seen on a phone**: an Arabic query in Settings search (the rule is unit tested on the real strings), a video trashed by another app, a restore whose name is taken, the clock in a portrait player and its fallback place, a watched video resuming from an earlier session, and Arabic.
+
+**Left**: the test clip's row stays in the database as an unavailable file, hidden by rule F-L3.
 
 ## This round: gradients, cover colours and glow
 

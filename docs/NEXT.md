@@ -1,5 +1,7 @@
 # Next
 
+Updated 2026-12-24: clock, resume, Settings search and Trash are on `main` and on the phone as 1.0.127 (see `STATUS.md`, "This round: clock, resume, Settings search, Trash"). Items 278 to 283 of section 2. Not pushed, not published: the newest GitHub release is 1.0.126. Two decisions for the owner: auto-play and Next start a watched video from 0 and only a video the owner picks resumes; a watched film left midway stays out of Continue watching.
+
 Updated 2026-12-05: gradients, cover colours and glow are on `main` and on the phone as 1.0.126 (see `STATUS.md`, "This round: gradients, cover colours and glow"). Items 271 to 277 of section 2. Published on the owner's word as 1.0.126, the newest GitHub release. It is also the first real test of the update from inside the app: a phone that still runs 1.0.124 should be told of it and install it. One decision for the owner: series pages are held darker than film pages by the contrast rule; to make them as strong, the selected season chip and picked rows need a solid fill there.
 
 Updated 2026-12-03: the batch of 2026-11-29 is on `main` and on the phone as 1.0.123, where the library came through the database upgrade (see `STATUS.md`, "This round: the batch of 2026-11-29"). Items 253 to 270 of section 2. Published on the owner's word as 1.0.124, the newest GitHub release (1.0.123 was a phone build only). The update from inside the app can be tried with the next release: a phone on 1.0.124 should be told of it and install it.
@@ -412,6 +414,12 @@ Android 11 و12 (فرع `android10`، تنازل 2026-11-19). هذه للشخص 
 275. شغّل توفير الطاقة: هل التدرج يرجع لون ثابت والتوهج يختفي، والتطبيق يبقى سلس؟
 276. جرّب ثيم تدرج مع «ألوان تتبع الغلاف» مع بعض، وجرّب الواجهة العربية: هل كل شي مرتب؟
 277. في صفحة العنوان: هل زر الحفظ الدائري جنب النجمة واضح إنه «حفظ»؟
+278. في المشغل: هل الساعة جنب عدّاد الوقت واضحة وبمكان مناسب، بالوضع الأفقي والعمودي؟
+279. افتح فيديو متعلّم «مُشاهَد»، وصّله لنصه واطلع، ثم افتحه بعد ما تشغّل شي ثاني: هل يكمل من مكانه، وزر «ابدأ من الأول» يطلع ثواني؟
+280. هل تبي التشغيل التلقائي وزر «التالي» يكملوا الفيديو المُشاهَد من موضعه كمان، أو يبقوا يبدوه من الأول؟
+281. الإعدادات ← زر البحث: اكتب كلمة بالعربي وكلمة بالإنجليزي. هل تلقى الإعداد وتوصله بضغطة؟
+282. احذف فيديو ما تحتاجه، وافتح الإعدادات ← إدارة الوسائط ← المحذوفات: هل تلقاه، و«استرجاع» يرجعه لمجلده مع تقدمه؟
+283. احذف صورة أو فيديو من المعرض: هل يطلع في «المحذوفات» في فريم؟
 
 ## 3. Watch for on the phone
 
