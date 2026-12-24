@@ -954,4 +954,110 @@
     <string name="app_button_shuffle_hint">يظهر أثناء تشغيل قائمة</string>
     <string name="app_button_queue">التالي في القائمة</string>
     <string name="app_button_queue_hint">قائمة ما سيُشغَّل، للانتقال إلى أي فيديو. يظهر أثناء تشغيل قائمة.</string>
+
+    <!-- Search in Settings (owner request of 2026-12-24). Keep this block whole. -->
+    <string name="app_settings_search">بحث في الإعدادات</string>
+    <string name="app_settings_search_nothing">لا يوجد إعداد بهذا الاسم</string>
+    <string name="app_settings_search_nothing_hint">جرّب كلمة أخرى، بالعربية أو بالإنجليزية.</string>
+    <string name="app_settings_search_in">في %1$s</string>
+    <!-- End of search in Settings. -->
+
+    <!-- Trash (owner request of 2026-12-24). Keep this block whole. -->
+    <string name="app_trash_title">المحذوفات</string>
+    <string name="app_trash_row_hint">الفيديوهات المحذوفة، إلى أن يزيلها أندرويد</string>
+    <string name="app_trash_open">افتح المحذوفات</string>
+    <string name="app_trash_note">هذه سلة مهملات الهاتف نفسها للفيديوهات، وتشاركه فيها التطبيقات الأخرى: الفيديو المحذوف من المعرض يظهر هنا أيضًا. يزيل أندرويد كل فيديو نهائيًا حين تنتهي أيامه، وتعود مساحته حينها أو حين تحذفه من هنا.</string>
+    <string name="app_trash_empty_title">لا توجد محذوفات</string>
+    <string name="app_trash_empty_body">الفيديوهات التي تحذفها من فريم تبقى هنا مدة، لتتمكن من استرجاع أي منها.</string>
+    <string name="app_trash_restore">استرجاع</string>
+    <string name="app_trash_restore_named">استرجاع %1$s</string>
+    <string name="app_trash_restore_all">استرجاع الكل</string>
+    <string name="app_trash_empty">إفراغ المحذوفات</string>
+    <string name="app_trash_delete">حذف نهائي</string>
+    <string name="app_trash_last_day">يُزال اليوم</string>
+    <string name="app_trash_top_folder">ذاكرة الهاتف</string>
+    <string name="app_trash_delete_warning">لا يمكن التراجع عن هذا. تخرج الملفات من الهاتف الآن.</string>
+    <string name="app_trash_delete_hint">يبقى تقدّم المشاهدة والمطابقة محفوظين في فريم، كأي فيديو غير موجود.</string>
+    <string name="app_trash_subtitles">ملفات الترجمة</string>
+    <string name="app_trash_restore_title">استرجاع</string>
+    <string name="app_trash_name_taken_hint">يعطي أندرويد الفيديو المسترجَع اسمًا جديدًا إن كان اسمه القديم مستخدمًا، أو يرفض استرجاعه. وسيخبرك فريم بما حدث.</string>
+    <string name="app_trash_restoring">جارٍ الاسترجاع…</string>
+    <string name="app_trash_restore_done_title">انتهى الاسترجاع</string>
+    <string name="app_trash_restore_done_hint">عادت إلى مجلداتها. تظهر من جديد في المكتبة والمجلدات مع تقدّم مشاهدتك فور انتهاء الفحص الذي بدأ الآن.</string>
+    <string name="app_trash_renamed_title">استُرجعت باسم جديد لأن الاسم القديم مستخدم:</string>
+    <string name="app_trash_renamed_line">%1$s ← %2$s</string>
+    <string name="app_trash_failed">لم يتم شيء. الفيديوهات ما زالت في المحذوفات.</string>
+    <plurals name="app_trash_row_count">
+        <item quantity="zero">لا فيديوهات يمكن استرجاعها</item>
+        <item quantity="one">فيديو واحد يمكن استرجاعه</item>
+        <item quantity="two">فيديوان يمكن استرجاعهما</item>
+        <item quantity="few">%d فيديوهات يمكن استرجاعها</item>
+        <item quantity="many">%d فيديو يمكن استرجاعها</item>
+        <item quantity="other">%d فيديو يمكن استرجاعها</item>
+    </plurals>
+    <plurals name="app_trash_days_left">
+        <item quantity="zero">يُزال اليوم</item>
+        <item quantity="one">بقي يوم واحد</item>
+        <item quantity="two">بقي يومان</item>
+        <item quantity="few">بقيت %d أيام</item>
+        <item quantity="many">بقي %d يومًا</item>
+        <item quantity="other">بقي %d يوم</item>
+    </plurals>
+    <plurals name="app_trash_with_subtitles">
+        <item quantity="zero">بلا ملفات ترجمة</item>
+        <item quantity="one">مع ملف ترجمة واحد</item>
+        <item quantity="two">مع ملفي ترجمة</item>
+        <item quantity="few">مع %d ملفات ترجمة</item>
+        <item quantity="many">مع %d ملف ترجمة</item>
+        <item quantity="other">مع %d ملف ترجمة</item>
+    </plurals>
+    <plurals name="app_trash_delete_title">
+        <item quantity="zero">لا فيديوهات للحذف</item>
+        <item quantity="one">حذف فيديو واحد نهائيًا؟</item>
+        <item quantity="two">حذف فيديوين نهائيًا؟</item>
+        <item quantity="few">حذف %d فيديوهات نهائيًا؟</item>
+        <item quantity="many">حذف %d فيديو نهائيًا؟</item>
+        <item quantity="other">حذف %d فيديو نهائيًا؟</item>
+    </plurals>
+    <plurals name="app_trash_name_taken">
+        <item quantity="zero">لا يوجد ملف بالاسم نفسه في مجلداتها.</item>
+        <item quantity="one">واحد منها يوجد في مجلده الآن ملف بالاسم نفسه.</item>
+        <item quantity="two">اثنان منها يوجد في مجلديهما الآن ملف بالاسم نفسه.</item>
+        <item quantity="few">%d منها يوجد في مجلداتها الآن ملف بالاسم نفسه.</item>
+        <item quantity="many">%d منها يوجد في مجلداتها الآن ملف بالاسم نفسه.</item>
+        <item quantity="other">%d منها يوجد في مجلداتها الآن ملف بالاسم نفسه.</item>
+    </plurals>
+    <plurals name="app_trash_restored">
+        <item quantity="zero">لم يُسترجع أي فيديو</item>
+        <item quantity="one">استُرجع فيديو واحد</item>
+        <item quantity="two">استُرجع فيديوان</item>
+        <item quantity="few">استُرجعت %d فيديوهات</item>
+        <item quantity="many">استُرجع %d فيديو</item>
+        <item quantity="other">استُرجع %d فيديو</item>
+    </plurals>
+    <plurals name="app_trash_deleted">
+        <item quantity="zero">لم يُحذف أي فيديو نهائيًا</item>
+        <item quantity="one">حُذف فيديو واحد نهائيًا</item>
+        <item quantity="two">حُذف فيديوان نهائيًا</item>
+        <item quantity="few">حُذفت %d فيديوهات نهائيًا</item>
+        <item quantity="many">حُذف %d فيديو نهائيًا</item>
+        <item quantity="other">حُذف %d فيديو نهائيًا</item>
+    </plurals>
+    <plurals name="app_trash_not_restored">
+        <item quantity="zero">لم يتعذّر استرجاع أي فيديو</item>
+        <item quantity="one">تعذّر استرجاع فيديو واحد وبقي في المحذوفات</item>
+        <item quantity="two">تعذّر استرجاع فيديوين وبقيا في المحذوفات</item>
+        <item quantity="few">تعذّر استرجاع %d فيديوهات وبقيت في المحذوفات</item>
+        <item quantity="many">تعذّر استرجاع %d فيديو وبقيت في المحذوفات</item>
+        <item quantity="other">تعذّر استرجاع %d فيديو وبقيت في المحذوفات</item>
+    </plurals>
+    <plurals name="app_trash_not_deleted">
+        <item quantity="zero">لم يتعذّر حذف أي فيديو</item>
+        <item quantity="one">تعذّر حذف فيديو واحد وبقي في المحذوفات</item>
+        <item quantity="two">تعذّر حذف فيديوين وبقيا في المحذوفات</item>
+        <item quantity="few">تعذّر حذف %d فيديوهات وبقيت في المحذوفات</item>
+        <item quantity="many">تعذّر حذف %d فيديو وبقيت في المحذوفات</item>
+        <item quantity="other">تعذّر حذف %d فيديو وبقيت في المحذوفات</item>
+    </plurals>
+    <!-- End of trash. -->
 </resources>

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.VideoLibrary
@@ -56,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.frameglass.data.api.CleanupItem
 import com.frameglass.data.api.CleanupSuggestions
@@ -65,7 +67,9 @@ import com.frameglass.data.api.MediaEntry
 import com.frameglass.data.api.MediaEntryKind
 import com.frameglass.data.api.MediaGroup
 import com.frameglass.data.api.StorageSummary
+import com.frameglass.data.api.TrashContents
 import com.frameglass.data.api.frameServices
+import com.frameglass.data.api.trash
 import com.frameglass.glass.CoverImage
 import com.frameglass.glass.FilterChips
 import com.frameglass.glass.FrameColors
@@ -78,6 +82,7 @@ import com.frameglass.glass.GlassSource
 import com.frameglass.glass.OutlinePill
 import com.frameglass.glass.PressableGlass
 import com.frameglass.glass.Skeleton
+import com.frameglass.glass.TileHue
 import com.frameglass.glass.TopGlassBar
 import com.frameglass.glass.bidiIsolate
 import com.frameglass.glass.frameCanvas
@@ -90,6 +95,9 @@ import com.frameglass.player.nav.Route
 import com.frameglass.player.select.SelectionBarSurface
 import com.frameglass.player.select.SelectionState
 import com.frameglass.player.select.clearance
+import com.frameglass.player.settings.Setting
+import com.frameglass.player.settings.SettingsLink
+import com.frameglass.player.settings.hintText
 import com.frameglass.player.ui.DangerPill
 import com.frameglass.player.ui.bleed
 import com.frameglass.player.ui.clockLabel
@@ -148,6 +156,7 @@ internal fun MediaManagerScreen() {
         selection = selection,
     ) {
         item(key = "summary") { StorageHeader(summary) }
+        item(key = "trash") { TrashLink() }
         item(key = "tabs") {
             FilterChips(
                 labels = labels,
@@ -157,6 +166,37 @@ internal fun MediaManagerScreen() {
             )
         }
         if (group != null) mediaRows(entries, selection) else suggestionRows(suggestions, selection)
+    }
+}
+
+/**
+ * The way to the Trash page (owner request of 2026-12-24), with what waits there: how many videos, and the space
+ * they hold until the trash is emptied, which the summary above does not count as free.
+ */
+@Composable
+private fun TrashLink() {
+    val navigator = LocalNavigator.current
+    val trash = LocalContext.current.frameServices.media.trash
+    val contents by remember(trash) { trash.contents }.collectAsStateWithLifecycle(null as TrashContents?)
+    // Read again on every return to the page: the gallery or Android itself may have changed the trash meanwhile.
+    LifecycleResumeEffect(trash) {
+        trash.refresh()
+        onPauseOrDispose { }
+    }
+    val count = contents?.items?.size ?: 0
+    Column(Modifier.fillMaxWidth().clip(FrameShapes.Card).background(FrameColors.Card)) {
+        SettingsLink(
+            setting = Setting.TRASH,
+            icon = Icons.Rounded.DeleteOutline,
+            hue = TileHue.Grey,
+            onClick = { navigator.push(Route.Trash) },
+            value = contents?.takeIf { count > 0 }?.let { fileSizeLabel(it.totalBytes) },
+            description = if (count > 0) {
+                pluralStringResource(R.plurals.app_trash_row_count, count, count)
+            } else {
+                Setting.TRASH.hintText().orEmpty()
+            },
+        )
     }
 }
 

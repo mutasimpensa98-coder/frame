@@ -849,4 +849,74 @@
     <string name="app_button_shuffle_hint">Shown while a playlist or a queue plays</string>
     <string name="app_button_queue">Up next</string>
     <string name="app_button_queue_hint">The queue, to jump to any video. Shown while a queue plays.</string>
+
+    <!-- Search in Settings (owner request of 2026-12-24). Keep this block whole. -->
+    <string name="app_settings_search">Search settings</string>
+    <string name="app_settings_search_nothing">No setting found</string>
+    <string name="app_settings_search_nothing_hint">Try another word, in English or in Arabic.</string>
+    <string name="app_settings_search_in">In %1$s</string>
+    <!-- End of search in Settings. -->
+
+    <!-- Trash (owner request of 2026-12-24). Keep this block whole. -->
+    <string name="app_trash_title">Trash</string>
+    <string name="app_trash_row_hint">Deleted videos, until Android removes them</string>
+    <string name="app_trash_open">Open Trash</string>
+    <string name="app_trash_note">This is the phone\'s own trash for videos, shared with other apps: a video deleted in the gallery shows here too. Android removes each one for good when its days run out. The space comes back then, or when you delete it here.</string>
+    <string name="app_trash_empty_title">Trash is empty</string>
+    <string name="app_trash_empty_body">Videos you delete in Frame wait here for a while, so you can bring one back.</string>
+    <string name="app_trash_restore">Restore</string>
+    <string name="app_trash_restore_named">Restore %1$s</string>
+    <string name="app_trash_restore_all">Restore all</string>
+    <string name="app_trash_empty">Empty trash</string>
+    <string name="app_trash_delete">Delete for good</string>
+    <string name="app_trash_last_day">Removed today</string>
+    <string name="app_trash_top_folder">Phone storage</string>
+    <string name="app_trash_delete_warning">This cannot be undone. The files leave the phone now.</string>
+    <string name="app_trash_delete_hint">Watch progress and matches stay in Frame, as for any video that is gone.</string>
+    <string name="app_trash_subtitles">Subtitle files</string>
+    <string name="app_trash_restore_title">Restore</string>
+    <string name="app_trash_name_taken_hint">Android gives a restored video a new name when the old one is in use, or refuses it. Frame tells you which.</string>
+    <string name="app_trash_restoring">Restoring…</string>
+    <string name="app_trash_restore_done_title">Restore finished</string>
+    <string name="app_trash_restore_done_hint">They are back in their folders. Library and Folders show them again, with your progress, as soon as the scan that just started ends.</string>
+    <string name="app_trash_renamed_title">Restored under a new name, because the old one was in use:</string>
+    <string name="app_trash_renamed_line">%1$s → %2$s</string>
+    <string name="app_trash_failed">Nothing could be done. The videos are still in the trash.</string>
+    <plurals name="app_trash_row_count">
+        <item quantity="one">%d video can still be restored</item>
+        <item quantity="other">%d videos can still be restored</item>
+    </plurals>
+    <plurals name="app_trash_days_left">
+        <item quantity="one">%d day left</item>
+        <item quantity="other">%d days left</item>
+    </plurals>
+    <plurals name="app_trash_with_subtitles">
+        <item quantity="one">with %d subtitle file</item>
+        <item quantity="other">with %d subtitle files</item>
+    </plurals>
+    <plurals name="app_trash_delete_title">
+        <item quantity="one">Delete %d video for good?</item>
+        <item quantity="other">Delete %d videos for good?</item>
+    </plurals>
+    <plurals name="app_trash_name_taken">
+        <item quantity="one">%d of them has a file of the same name in its folder now.</item>
+        <item quantity="other">%d of them have a file of the same name in their folder now.</item>
+    </plurals>
+    <plurals name="app_trash_restored">
+        <item quantity="one">%d video restored</item>
+        <item quantity="other">%d videos restored</item>
+    </plurals>
+    <plurals name="app_trash_deleted">
+        <item quantity="one">%d video deleted for good</item>
+        <item quantity="other">%d videos deleted for good</item>
+    </plurals>
+    <plurals name="app_trash_not_restored">
+        <item quantity="one">%d video could not be restored and is still in the trash</item>
+        <item quantity="other">%d videos could not be restored and are still in the trash</item>
+    </plurals>
+    <plurals name="app_trash_not_deleted">
+        <item quantity="one">%d video could not be deleted and is still in the trash</item>
+        <item quantity="other">%d videos could not be deleted and are still in the trash</item>
+    </plurals>
+    <!-- End of trash. -->
 </resources>

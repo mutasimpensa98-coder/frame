@@ -124,9 +124,10 @@ internal fun AboutScreen() {
                 }
                 AboutCard {
                     Text(
-                        text = stringResource(R.string.app_licences),
+                        text = stringResource(Setting.LICENCES.title),
                         style = FrameType.Title,
                         color = FrameColors.White,
+                        modifier = Modifier.settingAnchor(Setting.LICENCES),
                     )
                     Licence("GPL-3.0", stringResource(R.string.app_licence_gpl), listOf(GplText))
                     Licence("MIT", stringResource(R.string.app_licence_mit), listOf(MitText))

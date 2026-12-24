@@ -89,7 +89,12 @@ internal fun UpdatesCard() {
     val context = LocalContext.current
 
     AboutCard {
-        Text(stringResource(R.string.app_updates_title), style = FrameType.Title, color = FrameColors.White)
+        Text(
+            text = stringResource(Setting.UPDATES.title),
+            style = FrameType.Title,
+            color = FrameColors.White,
+            modifier = Modifier.settingAnchor(Setting.UPDATES),
+        )
         Text(
             text = stringResource(R.string.app_updates_installed, bidiIsolate(state.installedName)),
             style = FrameType.Body,
@@ -322,6 +327,7 @@ private fun Working(text: String) {
 private fun AutoCheckRow(checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier
+            .settingAnchor(Setting.UPDATE_AUTO)
             .fillMaxWidth()
             .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
             .padding(vertical = FrameSpacing.S4),
@@ -329,8 +335,8 @@ private fun AutoCheckRow(checked: Boolean, onChange: (Boolean) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(FrameSpacing.S12),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(stringResource(R.string.app_updates_auto), style = FrameType.Body, color = FrameColors.White)
-            Text(stringResource(R.string.app_updates_auto_hint), style = FrameType.Label, color = FrameColors.SecondaryText)
+            Text(stringResource(Setting.UPDATE_AUTO.title), style = FrameType.Body, color = FrameColors.White)
+            Text(Setting.UPDATE_AUTO.hintText().orEmpty(), style = FrameType.Label, color = FrameColors.SecondaryText)
         }
         // The row is the switch: one target, read out as one.
         Switch(checked = checked, onCheckedChange = null)

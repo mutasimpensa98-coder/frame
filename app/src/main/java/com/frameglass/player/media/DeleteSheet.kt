@@ -45,6 +45,8 @@ import com.frameglass.glass.rememberGlassSheetState
 import com.frameglass.player.R
 import com.frameglass.player.model.DeleteFlow
 import com.frameglass.player.model.DeleteStage
+import com.frameglass.player.nav.LocalNavigator
+import com.frameglass.player.nav.Route
 import com.frameglass.player.ui.DangerPill
 import com.frameglass.player.ui.fileSizeLabel
 import com.frameglass.player.ui.localNumber
@@ -290,11 +292,28 @@ private fun ResultBody(result: DeleteResult, flow: DeleteFlow) {
             }
         }
     }
-    WhitePill(
-        text = stringResource(R.string.app_ok),
-        onClick = flow::dismiss,
+    Row(
         modifier = Modifier.fillMaxWidth().padding(top = FrameSpacing.S8),
-    )
+        horizontalArrangement = Arrangement.spacedBy(FrameSpacing.S12),
+    ) {
+        // What went to the trash can be looked at and brought back at once (owner request of 2026-12-24).
+        if (result.trashed > 0) {
+            val navigator = LocalNavigator.current
+            OutlinePill(
+                text = stringResource(R.string.app_trash_open),
+                onClick = {
+                    flow.dismiss()
+                    navigator.push(Route.Trash)
+                },
+                modifier = Modifier.weight(1f),
+            )
+        }
+        WhitePill(
+            text = stringResource(R.string.app_ok),
+            onClick = flow::dismiss,
+            modifier = Modifier.weight(1f),
+        )
+    }
 }
 
 @Composable

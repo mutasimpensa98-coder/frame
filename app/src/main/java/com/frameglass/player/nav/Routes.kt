@@ -36,6 +36,9 @@ internal sealed interface Route {
     data class Section(val section: BarSection) : Route
     data object About : Route
     data object MediaManager : Route
+
+    /** The phone's trash for videos (owner request of 2026-12-24), reached from Media Manager and after a delete. */
+    data object Trash : Route
     data object PrivateFolder : Route
     data object Stats : Route
 
@@ -94,6 +97,7 @@ private fun Route.encode(): String = when (this) {
     is Route.Section -> fields("section", section.id)
     Route.About -> "about"
     Route.MediaManager -> "media"
+    Route.Trash -> "trash"
     Route.PrivateFolder -> "private"
     Route.Stats -> "stats"
     Route.Playlists -> "playlists"
@@ -117,6 +121,7 @@ private fun decode(saved: String): Route? {
         "section" -> BarSection.of(text(1))?.let(Route::Section)
         "about" -> Route.About
         "media" -> Route.MediaManager
+        "trash" -> Route.Trash
         "private" -> Route.PrivateFolder
         "stats" -> Route.Stats
         "playlists" -> Route.Playlists

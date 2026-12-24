@@ -84,6 +84,7 @@ import com.frameglass.player.select.SelectionState
 import com.frameglass.player.select.clearance
 import com.frameglass.player.select.privateSelectItem
 import com.frameglass.player.settings.ChoiceRow
+import com.frameglass.player.settings.Setting
 import com.frameglass.player.settings.SettingRow
 import com.frameglass.player.settings.SettingsDivider
 import com.frameglass.player.settings.SettingsSection
@@ -572,8 +573,7 @@ private fun SecuritySection(state: VaultState) {
     SettingsSection(stringResource(R.string.app_private_security)) {
         if (available && activity != null) {
             ToggleRow(
-                title = stringResource(R.string.app_private_fingerprint),
-                description = stringResource(R.string.app_private_fingerprint_hint),
+                setting = Setting.PRIVATE_FINGERPRINT,
                 checked = state.biometricEnabled,
                 onChange = { on ->
                     if (on) {
@@ -587,22 +587,22 @@ private fun SecuritySection(state: VaultState) {
             )
         } else {
             SettingRow(
-                title = stringResource(R.string.app_private_fingerprint),
+                setting = Setting.PRIVATE_FINGERPRINT,
+                // A phone with no fingerprint set up keeps the row, and the line says why it has no switch.
                 description = stringResource(R.string.app_private_fingerprint_missing),
             )
         }
         SettingsDivider()
         ChoiceRow(
-            title = stringResource(R.string.app_private_lock_after),
-            description = stringResource(R.string.app_private_lock_after_hint),
+            setting = Setting.PRIVATE_LOCK_AFTER,
             options = LockChoices.map { it to lockLabel(it) },
             selected = settings?.vaultLockSeconds ?: 0,
             onSelect = { value -> model.updateSettings { it.copy(vaultLockSeconds = value) } },
         )
         SettingsDivider()
-        SettingRow(title = stringResource(R.string.app_private_change_password), onClick = change::open)
+        SettingRow(setting = Setting.PRIVATE_CHANGE_PASSWORD, onClick = change::open)
         SettingsDivider()
-        SettingRow(title = stringResource(R.string.app_private_reset), onClick = reset::open)
+        SettingRow(setting = Setting.PRIVATE_RESET, onClick = reset::open)
     }
     ChangePasswordSheet(change)
     ResetSheet(reset)

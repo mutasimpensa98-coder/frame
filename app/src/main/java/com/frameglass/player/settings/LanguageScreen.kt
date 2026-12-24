@@ -32,14 +32,15 @@ private fun rememberChosenLanguage(): String? {
     return chosen
 }
 
+/** The row of a choice on this page, which is also where search finds it. */
+private fun languageSetting(language: String?): Setting = when (language) {
+    Arabic -> Setting.LANGUAGE_ARABIC
+    English -> Setting.LANGUAGE_ENGLISH
+    else -> Setting.LANGUAGE_SYSTEM
+}
+
 @Composable
-private fun languageName(language: String?): String = stringResource(
-    when (language) {
-        Arabic -> R.string.app_language_arabic
-        English -> R.string.app_language_english
-        else -> R.string.app_language_system
-    },
-)
+private fun languageName(language: String?): String = stringResource(languageSetting(language).title)
 
 /** The value shown on the main Settings list. */
 @Composable
@@ -62,8 +63,7 @@ internal fun LanguageScreen() {
                 listOf(null, Arabic, English).forEachIndexed { index, language ->
                     if (index > 0) SettingsDivider()
                     SettingRow(
-                        title = languageName(language),
-                        description = if (language == null) stringResource(R.string.app_language_system_hint) else null,
+                        setting = languageSetting(language),
                         onClick = {
                             if (language != chosen) {
                                 AppLocale.choose(context, language)

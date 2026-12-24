@@ -28,6 +28,7 @@ class RoutesTest {
             Route.Section(BarSection.LIBRARY),
             Route.About,
             Route.MediaManager,
+            Route.Trash,
             Route.PrivateFolder,
             Route.Stats,
             Route.Playlists,

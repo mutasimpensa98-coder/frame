@@ -17,6 +17,7 @@ import com.frameglass.data.api.filterFacets
 import com.frameglass.data.api.refinedTitles
 import com.frameglass.data.api.foldersView
 import com.frameglass.data.api.refreshWithProgress
+import com.frameglass.player.settings.SettingFocus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -136,6 +137,12 @@ internal class UiModel(
     }
 
     val deletes = DeleteFlow(services, scope)
+
+    /** Restore and delete for good, from the Trash page (owner request of 2026-12-24). */
+    val trash = TrashFlow(services, scope)
+
+    /** The setting a result of the search in Settings just opened, for its page to scroll to. */
+    val settingFocus = SettingFocus()
     val vault = VaultFlow(services, scope)
 
     /** The delete inside the private folder, which is for good and has a confirmation of its own. */

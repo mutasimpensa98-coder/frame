@@ -3,7 +3,6 @@ package com.frameglass.player.settings
 import android.content.Context
 import android.graphics.fonts.Font
 import android.net.Uri
-import android.os.Build
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,12 +20,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.frameglass.data.api.AfterVideoEnds
 import com.frameglass.data.api.AutoSubtitleMode
-import com.frameglass.engine.AudioEffects
 import com.frameglass.glass.TileHue
 import com.frameglass.player.R
 import com.frameglass.player.nav.LocalNavigator
-import com.frameglass.player.nav.Route
-import com.frameglass.player.nav.SettingsTopic
 import com.frameglass.player.ui.rememberUiModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -49,16 +45,15 @@ internal fun PlaybackSettingsScreen() {
     val model = rememberUiModel()
     val loaded by model.settings.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
-    // A phone without these effects never shows their switches.
-    val boostListed = remember { AudioEffects.boostListed() }
-    val equaliserListed = remember { AudioEffects.equaliserListed() }
+    // A phone without these effects never shows their switches, and search asks the same facts.
+    val phone = remember { PhoneFacts.device() }
     val settings = loaded ?: return
 
     SettingsPage(stringResource(R.string.app_settings_playback)) {
         item(key = "playback") {
             SettingsSection(stringResource(R.string.app_playback_section)) {
                 ChoiceRow(
-                    title = stringResource(R.string.app_double_tap),
+                    setting = Setting.DOUBLE_TAP,
                     options = listOf(5, 10, 15, 30).map {
                         it to pluralStringResource(R.plurals.app_seconds, it, it)
                     },
@@ -67,29 +62,26 @@ internal fun PlaybackSettingsScreen() {
                 )
                 SettingsDivider()
                 ToggleRow(
-                    title = stringResource(R.string.app_auto_next),
+                    setting = Setting.AUTO_NEXT,
                     checked = settings.autoPlayNext,
                     onChange = { value -> model.updateSettings { it.copy(autoPlayNext = value) } },
                 )
                 SettingsDivider()
                 ToggleRow(
-                    title = stringResource(R.string.app_background_audio),
-                    description = stringResource(R.string.app_background_audio_hint),
+                    setting = Setting.BACKGROUND_AUDIO,
                     checked = settings.backgroundAudio,
                     onChange = { value -> model.updateSettings { it.copy(backgroundAudio = value) } },
                 )
                 SettingsDivider()
                 ToggleRow(
-                    title = stringResource(R.string.app_night_audio),
-                    description = stringResource(R.string.app_night_audio_hint),
+                    setting = Setting.NIGHT_AUDIO,
                     checked = settings.nightAudio,
                     onChange = { value -> model.updateSettings { it.copy(nightAudio = value) } },
                 )
                 // ---- Player plus (owner requests of 2026-11-29) ----
                 SettingsDivider()
                 ChoiceRow(
-                    title = stringResource(R.string.app_after_end),
-                    description = stringResource(R.string.app_after_end_hint),
+                    setting = Setting.AFTER_END,
                     options = listOf(
                         AfterVideoEnds.NOTHING to stringResource(R.string.app_after_end_nothing),
                         AfterVideoEnds.PLAY_NEXT to stringResource(R.string.app_after_end_next),
@@ -98,30 +90,27 @@ internal fun PlaybackSettingsScreen() {
                     selected = settings.afterVideoEnds,
                     onSelect = { value -> model.updateSettings { it.copy(afterVideoEnds = value) } },
                 )
-                if (boostListed) {
+                if (Setting.KEEP_BOOST.needs in phone) {
                     SettingsDivider()
                     ToggleRow(
-                        title = stringResource(R.string.app_keep_boost),
-                        description = stringResource(R.string.app_keep_boost_hint),
+                        setting = Setting.KEEP_BOOST,
                         checked = settings.keepVolumeBoost,
                         onChange = { value -> model.updateSettings { it.copy(keepVolumeBoost = value) } },
                     )
                 }
                 // The phone's loudness control exists from Android 15 only, so older phones never see the switch.
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                if (Setting.EVEN_LOUDNESS.needs in phone) {
                     SettingsDivider()
                     ToggleRow(
-                        title = stringResource(R.string.app_even_loudness),
-                        description = stringResource(R.string.app_even_loudness_hint),
+                        setting = Setting.EVEN_LOUDNESS,
                         checked = settings.evenLoudness,
                         onChange = { value -> model.updateSettings { it.copy(evenLoudness = value) } },
                     )
                 }
-                if (equaliserListed) {
+                if (Setting.EQUALISER.needs in phone) {
                     SettingsDivider()
                     ToggleRow(
-                        title = stringResource(R.string.app_equaliser),
-                        description = stringResource(R.string.app_equaliser_hint),
+                        setting = Setting.EQUALISER,
                         checked = settings.equaliserOn,
                         onChange = { value -> model.updateSettings { it.copy(equaliserOn = value) } },
                     )
@@ -130,9 +119,8 @@ internal fun PlaybackSettingsScreen() {
                 SettingsLink(
                     icon = Icons.Rounded.SmartButton,
                     hue = TileHue.Blue,
-                    title = stringResource(R.string.app_settings_player_buttons),
-                    description = stringResource(R.string.app_player_buttons_hint),
-                    onClick = { navigator.push(Route.Settings(SettingsTopic.PLAYER_BUTTONS)) },
+                    setting = Setting.PLAYER_BUTTONS,
+                    onClick = { navigator.push(Setting.PLAYER_BUTTONS.target.route) },
                 )
             }
         }
@@ -161,7 +149,7 @@ internal fun SubtitleSettingsScreen() {
         item(key = "look") {
             SettingsSection(stringResource(R.string.app_subtitle_section)) {
                 ChoiceRow(
-                    title = stringResource(R.string.app_subtitle_size),
+                    setting = Setting.SUBTITLE_SIZE,
                     options = SubtitleSizes.map { it to percentLabel(it) },
                     selected = nearest(SubtitleSizes, settings.subtitleScale),
                     shown = percentLabel(settings.subtitleScale),
@@ -169,7 +157,7 @@ internal fun SubtitleSettingsScreen() {
                 )
                 SettingsDivider()
                 ChoiceRow(
-                    title = stringResource(R.string.app_subtitle_colour),
+                    setting = Setting.SUBTITLE_COLOUR,
                     options = listOf(
                         SubtitleWhite to stringResource(R.string.app_colour_white),
                         SubtitleYellow to stringResource(R.string.app_colour_yellow),
@@ -181,7 +169,7 @@ internal fun SubtitleSettingsScreen() {
                 )
                 SettingsDivider()
                 ChoiceRow(
-                    title = stringResource(R.string.app_subtitle_position),
+                    setting = Setting.SUBTITLE_POSITION,
                     options = SubtitleLifts.map { it to liftLabel(it) },
                     selected = nearest(SubtitleLifts, settings.subtitleBottomOffset),
                     shown = liftLabel(settings.subtitleBottomOffset),
@@ -189,7 +177,7 @@ internal fun SubtitleSettingsScreen() {
                 )
                 SettingsDivider()
                 ToggleRow(
-                    title = stringResource(R.string.app_subtitle_background),
+                    setting = Setting.SUBTITLE_BACKGROUND,
                     checked = settings.subtitleBackground,
                     onChange = { value -> model.updateSettings { it.copy(subtitleBackground = value) } },
                 )
@@ -198,10 +186,9 @@ internal fun SubtitleSettingsScreen() {
                 val pickLabel = stringResource(R.string.app_subtitle_font_pick)
                 val defaultLabel = stringResource(R.string.app_subtitle_font_default)
                 ChoiceRow(
-                    title = stringResource(R.string.app_subtitle_font),
-                    description = stringResource(
-                        if (fontFailed) R.string.app_subtitle_font_bad else R.string.app_subtitle_font_hint,
-                    ),
+                    setting = Setting.SUBTITLE_FONT,
+                    // The hint gives way to the reason while the last picked file was not a font.
+                    description = if (fontFailed) stringResource(R.string.app_subtitle_font_bad) else Setting.SUBTITLE_FONT.hintText(),
                     options = listOfNotNull(
                         settings.subtitleFontPath?.let { it to fontName.orEmpty() },
                         "" to defaultLabel,
@@ -220,8 +207,7 @@ internal fun SubtitleSettingsScreen() {
         item(key = "auto") {
             SettingsSection(stringResource(R.string.app_subtitle_online_section)) {
                 ChoiceRow(
-                    title = stringResource(R.string.app_auto_subtitles),
-                    description = stringResource(R.string.app_auto_subtitles_hint),
+                    setting = Setting.AUTO_SUBTITLES,
                     options = listOf(
                         AutoSubtitleMode.OFF to stringResource(R.string.app_auto_subtitles_off),
                         AutoSubtitleMode.ARABIC to stringResource(R.string.app_auto_subtitles_arabic),

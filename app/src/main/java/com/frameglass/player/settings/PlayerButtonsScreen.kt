@@ -1,6 +1,5 @@
 package com.frameglass.player.settings
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AspectRatio
@@ -68,38 +67,21 @@ private val PlayerButton.hue: TileHue
         PlayerButton.QUEUE -> TileHue.Blue
     }
 
-@get:StringRes
-private val PlayerButton.title: Int
+/** The row of a button on this page, which is where search finds it. Its name and its hint come from there. */
+internal val PlayerButton.setting: Setting
     get() = when (this) {
-        PlayerButton.SUBTITLES -> R.string.app_button_subtitles
-        PlayerButton.AUDIO -> R.string.app_button_audio
-        PlayerButton.SPEED -> R.string.app_button_speed
-        PlayerButton.FIT -> R.string.app_button_fit
-        PlayerButton.EPISODES -> R.string.app_button_episodes
-        PlayerButton.SCREENSHOT -> R.string.app_button_screenshot
-        PlayerButton.SLEEP -> R.string.app_button_sleep
-        PlayerButton.AB_LOOP -> R.string.app_button_abloop
-        PlayerButton.ROTATE -> R.string.app_button_rotate
-        PlayerButton.REPEAT -> R.string.app_button_repeat
-        PlayerButton.SHUFFLE -> R.string.app_button_shuffle
-        PlayerButton.QUEUE -> R.string.app_button_queue
-    }
-
-@get:StringRes
-private val PlayerButton.hint: Int
-    get() = when (this) {
-        PlayerButton.SUBTITLES -> R.string.app_button_subtitles_hint
-        PlayerButton.AUDIO -> R.string.app_button_audio_hint
-        PlayerButton.SPEED -> R.string.app_button_speed_hint
-        PlayerButton.FIT -> R.string.app_button_fit_hint
-        PlayerButton.EPISODES -> R.string.app_button_episodes_hint
-        PlayerButton.SCREENSHOT -> R.string.app_button_screenshot_hint
-        PlayerButton.SLEEP -> R.string.app_button_sleep_hint
-        PlayerButton.AB_LOOP -> R.string.app_button_abloop_hint
-        PlayerButton.ROTATE -> R.string.app_button_rotate_hint
-        PlayerButton.REPEAT -> R.string.app_button_repeat_hint
-        PlayerButton.SHUFFLE -> R.string.app_button_shuffle_hint
-        PlayerButton.QUEUE -> R.string.app_button_queue_hint
+        PlayerButton.SUBTITLES -> Setting.BUTTON_SUBTITLES
+        PlayerButton.AUDIO -> Setting.BUTTON_AUDIO
+        PlayerButton.SPEED -> Setting.BUTTON_SPEED
+        PlayerButton.FIT -> Setting.BUTTON_FIT
+        PlayerButton.EPISODES -> Setting.BUTTON_EPISODES
+        PlayerButton.SCREENSHOT -> Setting.BUTTON_SCREENSHOT
+        PlayerButton.SLEEP -> Setting.BUTTON_SLEEP
+        PlayerButton.AB_LOOP -> Setting.BUTTON_AB_LOOP
+        PlayerButton.ROTATE -> Setting.BUTTON_ROTATE
+        PlayerButton.REPEAT -> Setting.BUTTON_REPEAT
+        PlayerButton.SHUFFLE -> Setting.BUTTON_SHUFFLE
+        PlayerButton.QUEUE -> Setting.BUTTON_QUEUE
     }
 
 /**
@@ -124,10 +106,9 @@ internal fun PlayerButtonsScreen() {
                     onSave = { next -> model.updateSettings { it.withPlayerButtonOrder(next) } },
                 ) { button, modifier, handle ->
                     SettingsSwitchLink(
+                        setting = button.setting,
                         icon = button.icon,
                         hue = button.hue,
-                        title = stringResource(button.title),
-                        description = stringResource(button.hint),
                         checked = button in enabled,
                         // Worked out from what is stored at that moment, so two quick taps both count.
                         onChange = { want ->

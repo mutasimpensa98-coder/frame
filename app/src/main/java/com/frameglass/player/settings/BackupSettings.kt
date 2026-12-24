@@ -51,14 +51,14 @@ internal fun BackupSettingsScreen() {
         item(key = "backup") {
             SettingsSection(stringResource(R.string.app_settings_backup)) {
                 SettingRow(
-                    title = stringResource(R.string.app_backup),
-                    description = done?.let { stringResource(it) } ?: stringResource(R.string.app_backup_hint),
+                    setting = Setting.BACKUP_SAVE,
+                    // The hint gives way to the result of the last backup or restore made from this page.
+                    description = done?.let { stringResource(it) } ?: Setting.BACKUP_SAVE.hintText(),
                     onClick = { save.launch("frame-backup-${LocalDate.now()}.zip") },
                 )
                 SettingsDivider()
                 SettingRow(
-                    title = stringResource(R.string.app_restore),
-                    description = stringResource(R.string.app_restore_hint),
+                    setting = Setting.BACKUP_RESTORE,
                     onClick = { restore.launch(arrayOf("application/zip", "application/octet-stream")) },
                 )
             }
@@ -95,8 +95,7 @@ private fun AutoBackupSection() {
 
     SettingsSection(stringResource(R.string.app_auto_backup)) {
         ChoiceRow(
-            title = stringResource(R.string.app_auto_backup),
-            description = stringResource(R.string.app_auto_backup_hint),
+            setting = Setting.AUTO_BACKUP,
             options = listOf(
                 AutoBackupMode.OFF to stringResource(R.string.app_auto_backup_off),
                 AutoBackupMode.WEEKLY to stringResource(R.string.app_auto_backup_weekly),
@@ -114,7 +113,7 @@ private fun AutoBackupSection() {
         )
         SettingsDivider()
         SettingRow(
-            title = stringResource(R.string.app_auto_backup_folder),
+            setting = Setting.AUTO_BACKUP_FOLDER,
             description = if (folderFailed) stringResource(R.string.app_auto_backup_folder_failed) else null,
             value = current.folderName?.ifEmpty { null } ?: stringResource(R.string.app_auto_backup_folder_none),
             onClick = { pick.launch(null) },
@@ -122,7 +121,7 @@ private fun AutoBackupSection() {
         if (hasFolder) {
             SettingsDivider()
             SettingRow(
-                title = stringResource(R.string.app_auto_backup_now),
+                setting = Setting.BACKUP_NOW,
                 description = backupLine(current),
                 notes = listOfNotNull(failureLine(current)),
                 onClick = if (running) null else {

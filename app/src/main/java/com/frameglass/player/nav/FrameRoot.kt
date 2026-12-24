@@ -49,6 +49,8 @@ import com.frameglass.player.library.RowScreen
 import com.frameglass.player.media.DeleteSheet
 import com.frameglass.player.media.MediaItemsScreen
 import com.frameglass.player.media.MediaManagerScreen
+import com.frameglass.player.media.TrashScreen
+import com.frameglass.player.media.TrashSheet
 import com.frameglass.player.onboarding.OnboardingScreen
 import com.frameglass.player.person.PersonScreen
 import com.frameglass.player.playlists.AddToPlaylistSheet
@@ -250,6 +252,7 @@ internal fun FrameRoot(link: Route? = null, onLinkOpened: () -> Unit = {}) {
                             entry<Route.Folder> { FolderScreen(it.path, it.direct) }
                             entry<Route.MediaManager> { MediaManagerScreen() }
                             entry<Route.MediaItems> { MediaItemsScreen(it) }
+                            entry<Route.Trash> { TrashScreen() }
                             entry<Route.PrivateFolder> { PrivateFolderScreen() }
                             entry<Route.Stats> { StatsScreen() }
                             entry<Route.Playlists> { PlaylistsScreen() }
@@ -272,6 +275,7 @@ internal fun FrameRoot(link: Route? = null, onLinkOpened: () -> Unit = {}) {
                     )
                 }
                 DeleteSheet()
+                TrashSheet()
                 MoveSheet()
                 AddToPlaylistSheet()
                 VaultDeleteSheet()

@@ -58,8 +58,7 @@ private fun SearchSection(settings: AppSettings) {
 
     SettingsSection(stringResource(R.string.app_library_section_search)) {
         ToggleRow(
-            title = stringResource(R.string.app_scan_whole_phone),
-            description = stringResource(R.string.app_scan_whole_phone_hint),
+            setting = Setting.SCAN_WHOLE_PHONE,
             checked = settings.scanWholePhone,
             onChange = { value -> model.updateSettings { it.copy(scanWholePhone = value) } },
         )
@@ -85,11 +84,12 @@ private fun SearchSection(settings: AppSettings) {
             SettingsDivider()
         }
         SettingRow(
-            title = stringResource(R.string.app_scan_now),
+            setting = Setting.SCAN_NOW,
+            // The hint gives way to the count while a scan or its matching runs.
             description = when {
                 scan.running -> pluralStringResource(R.plurals.app_scan_found, scan.found, scan.found)
                 scan.matching > 0 -> pluralStringResource(R.plurals.app_scan_matching, scan.matching, scan.matching)
-                else -> stringResource(R.string.app_scan_hint)
+                else -> Setting.SCAN_NOW.hintText()
             },
             onClick = model::scanNow,
         )
@@ -121,8 +121,7 @@ private fun ExcludedSection(excluded: List<String>) {
             SettingsDivider()
         }
         SettingRow(
-            title = stringResource(R.string.app_excluded_add),
-            description = stringResource(R.string.app_excluded_add_hint),
+            setting = Setting.EXCLUDE_FOLDER,
             onClick = sheet::open,
             modifier = Modifier.glassSheetOrigin(sheet),
         )
@@ -145,7 +144,7 @@ private fun HiddenSection(hidden: List<TitleCard>) {
     val model = rememberUiModel()
     val library = LocalContext.current.frameServices.library
 
-    SettingsSection(stringResource(R.string.app_hidden_title)) {
+    SettingsSection(Setting.HIDDEN_TITLES) {
         if (hidden.isEmpty()) {
             SettingRow(title = stringResource(R.string.app_hidden_empty))
         }
@@ -179,8 +178,7 @@ private fun LayoutSection(settings: AppSettings) {
 
     SettingsSection(stringResource(R.string.app_library_section_layout)) {
         ChoiceRow(
-            title = stringResource(R.string.app_folders_view),
-            description = stringResource(R.string.app_folders_view_hint),
+            setting = Setting.FOLDERS_VIEW,
             options = listOf(
                 FoldersMode.FLAT to stringResource(R.string.app_folders_view_flat),
                 FoldersMode.TREE to stringResource(R.string.app_folders_view_tree),
@@ -190,8 +188,7 @@ private fun LayoutSection(settings: AppSettings) {
         )
         SettingsDivider()
         SettingRow(
-            title = stringResource(R.string.app_chips_reset),
-            description = stringResource(R.string.app_chips_reset_hint),
+            setting = Setting.CHIPS_RESET,
             value = if (moved) null else stringResource(R.string.app_chips_order_default),
             onClick = if (moved) {
                 { model.updateSettings { it.copy(libraryChips = null) } }
@@ -208,34 +205,31 @@ private fun ShowSection(settings: AppSettings) {
 
     SettingsSection(stringResource(R.string.app_library_section_show)) {
         ToggleRow(
-            title = stringResource(R.string.app_cinema_mode),
-            description = stringResource(R.string.app_cinema_mode_hint),
+            setting = Setting.CINEMA_MODE,
             checked = settings.cinemaMode,
             onChange = { value -> model.updateSettings { it.copy(cinemaMode = value) } },
         )
         SettingsDivider()
         ToggleRow(
-            title = stringResource(R.string.app_hide_unseen_stills),
-            description = stringResource(R.string.app_hide_unseen_stills_hint),
+            setting = Setting.HIDE_UNSEEN_STILLS,
             checked = settings.hideUnseenStills,
             onChange = { value -> model.updateSettings { it.copy(hideUnseenStills = value) } },
         )
         SettingsDivider()
         ToggleRow(
-            title = stringResource(R.string.app_show_unavailable),
-            description = stringResource(R.string.app_show_unavailable_hint),
+            setting = Setting.SHOW_UNAVAILABLE,
             checked = settings.showUnavailable,
             onChange = { value -> model.updateSettings { it.copy(showUnavailable = value) } },
         )
         SettingsDivider()
         ToggleRow(
-            title = stringResource(R.string.app_scan_hidden),
+            setting = Setting.SCAN_HIDDEN,
             checked = settings.scanHiddenFolders,
             onChange = { value -> model.updateSettings { it.copy(scanHiddenFolders = value) } },
         )
         SettingsDivider()
         ToggleRow(
-            title = stringResource(R.string.app_scan_nomedia),
+            setting = Setting.SCAN_NOMEDIA,
             checked = settings.scanNomediaFolders,
             onChange = { value -> model.updateSettings { it.copy(scanNomediaFolders = value) } },
         )

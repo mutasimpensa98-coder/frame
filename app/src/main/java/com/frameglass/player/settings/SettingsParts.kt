@@ -2,6 +2,7 @@ package com.frameglass.player.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,14 +26,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,6 +58,7 @@ import com.frameglass.glass.frameCanvas
 import com.frameglass.glass.glassScrolled
 import com.frameglass.player.library.BackButton
 import com.frameglass.player.ui.navigationInset
+import com.frameglass.player.ui.rememberUiModel
 import com.frameglass.player.ui.statusInset
 
 private val RowMinHeight = 64.dp
@@ -66,10 +71,36 @@ private val ChevronSize = 24.dp
 /** The divider inset of a [SettingsLink], which starts under its text. */
 internal val LinkDividerInset = FrameSpacing.S16 + IconTile + FrameSpacing.S12
 
-/** One page opened from the main Settings list, with its title in the top bar and a back arrow. */
+// How far a page steps down at a time while it looks for the row a search result named, and how often at most.
+private const val FindStepShare = 0.7f
+private const val FindSteps = 12
+
+/**
+ * One page opened from the main Settings list, with its title in the top bar and a back arrow.
+ *
+ * Opened from a search result, it brings the row of that setting into view. A section below the screen is not
+ * composed, so its rows cannot answer yet: the page steps down until the row has said it is there, and the row then
+ * centres and marks itself (see [settingAnchor]). A row that never answers leaves the page at its top.
+ */
 @Composable
 internal fun SettingsPage(title: String, content: LazyListScope.() -> Unit) {
     val list = rememberLazyListState()
+    val focus = rememberUiModel().settingFocus
+    LaunchedEffect(focus.target) {
+        val target = focus.target ?: return@LaunchedEffect
+        if (!focus.fresh) return@LaunchedEffect
+        suspend fun settle() = repeat(2) { withFrameNanos { } }
+        settle()
+        var steps = 0
+        while (focus.target == target && !focus.reached && list.canScrollForward && steps++ < FindSteps) {
+            list.scrollBy(list.layoutInfo.viewportSize.height * FindStepShare)
+            settle()
+        }
+        if (focus.target == target && !focus.reached) {
+            list.scrollToItem(0)
+            focus.clear(target)
+        }
+    }
     Box(Modifier.fillMaxSize().frameCanvas()) {
         GlassSource(Modifier.fillMaxSize()) {
             LazyColumn(
@@ -93,11 +124,17 @@ internal fun SettingsPage(title: String, content: LazyListScope.() -> Unit) {
     }
 }
 
+/** A section that is a setting of the index itself, such as the list of hidden titles: its label is the setting's name. */
+@Composable
+internal fun SettingsSection(setting: Setting, content: @Composable ColumnScope.() -> Unit) {
+    SettingsSection(stringResource(setting.title), Modifier.settingAnchor(setting), content)
+}
+
 /** A small label over one grouped dark card, as in image 05. */
 @Composable
-internal fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsSection(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier = Modifier.padding(top = FrameSpacing.S16),
+        modifier = modifier.padding(top = FrameSpacing.S16),
         verticalArrangement = Arrangement.spacedBy(FrameSpacing.S8),
     ) {
         SectionLabel(title)
@@ -126,6 +163,86 @@ internal fun SettingsDivider(start: Dp = FrameSpacing.S24) {
     HorizontalDivider(Modifier.padding(start = start), 0.5.dp, FrameColors.Divider)
 }
 
+/** The hint of a setting as its row shows it, or null for a setting that has none. */
+@Composable
+internal fun Setting.hintText(): String? = hint?.let { stringResource(it) }
+
+/*
+ * The rows of a settings page take a [Setting] of the index, and from it their title and their hint, so a row
+ * cannot be on a page without being found by search. A page passes [description] only where the line under the
+ * title depends on the state, such as a result or a reason. The rows further down that take a title as text are
+ * for data, such as a folder or a hidden title, and SettingsIndexTest counts where a page uses one.
+ */
+
+/** [SettingsLink] for a setting of the index. */
+@Composable
+internal fun SettingsLink(
+    setting: Setting,
+    icon: ImageVector,
+    hue: TileHue,
+    onClick: () -> Unit,
+    value: String? = null,
+    description: String = setting.hintText().orEmpty(),
+) {
+    SettingsLink(icon, hue, stringResource(setting.title), description, onClick, value, Modifier.settingAnchor(setting))
+}
+
+/** [SettingRow] for a setting of the index. */
+@Composable
+internal fun SettingRow(
+    setting: Setting,
+    modifier: Modifier = Modifier,
+    description: String? = setting.hintText(),
+    value: String? = null,
+    onClick: (() -> Unit)? = null,
+    notes: List<String> = emptyList(),
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    SettingRow(stringResource(setting.title), modifier.settingAnchor(setting), description, value, onClick, notes, trailing)
+}
+
+/** [ToggleRow] for a setting of the index. */
+@Composable
+internal fun ToggleRow(
+    setting: Setting,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    description: String? = setting.hintText(),
+) {
+    ToggleRow(stringResource(setting.title), checked, onChange, description, Modifier.settingAnchor(setting))
+}
+
+/** [ChoiceRow] for a setting of the index. */
+@Composable
+internal fun <T> ChoiceRow(
+    setting: Setting,
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    description: String? = setting.hintText(),
+    shown: String? = null,
+) {
+    ChoiceRow(stringResource(setting.title), options, selected, onSelect, description, shown, Modifier.settingAnchor(setting))
+}
+
+/** [SettingsSwitchLink] for a setting of the index. */
+@Composable
+internal fun SettingsSwitchLink(
+    setting: Setting,
+    icon: ImageVector,
+    hue: TileHue,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    description: String = setting.hintText().orEmpty(),
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    SettingsSwitchLink(
+        icon, hue, stringResource(setting.title), description, checked, onChange, enabled, modifier.settingAnchor(setting), trailing,
+    )
+}
+
 /** A row of the main list: a coloured icon tile, title, short description, the value if there is one, and a chevron. */
 @Composable
 internal fun SettingsLink(
@@ -135,9 +252,10 @@ internal fun SettingsLink(
     description: String,
     onClick: () -> Unit,
     value: String? = null,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .heightIn(min = RowMinHeight)
@@ -234,9 +352,11 @@ internal fun ToggleRow(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
     description: String? = null,
+    modifier: Modifier = Modifier,
 ) {
     SettingRow(
         title = title,
+        modifier = modifier,
         description = description,
         onClick = { onChange(!checked) },
         trailing = { Switch(checked = checked, onCheckedChange = onChange) },
@@ -252,9 +372,10 @@ internal fun <T> ChoiceRow(
     onSelect: (T) -> Unit,
     description: String? = null,
     shown: String? = null,
+    modifier: Modifier = Modifier,
 ) {
     var open by remember { mutableStateOf(false) }
-    Box {
+    Box(modifier) {
         SettingRow(
             title = title,
             description = description,

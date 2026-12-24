@@ -39,42 +39,17 @@ import com.frameglass.glass.TileHue
 import com.frameglass.player.R
 import com.frameglass.player.ui.rememberUiModel
 
-/** How a row of the page looks: its tile, its title and a short line under it. */
-private class RowFace(val icon: ImageVector, val hue: TileHue, val title: String, val hint: String)
+/** How a row Home builds by itself looks: its tile, and the setting that names it here and in search. */
+private class RowFace(val icon: ImageVector, val hue: TileHue, val setting: Setting)
 
-@Composable
-private fun faceOf(key: String, settings: AppSettings): RowFace? = when (HomeRowSlot.of(key)) {
-    HomeRowSlot.CONTINUE -> RowFace(
-        Icons.Rounded.PlayCircle, TileHue.Red, stringResource(R.string.app_continue_watching),
-        stringResource(R.string.app_home_row_continue_hint),
-    )
-    HomeRowSlot.WATCHLIST -> RowFace(
-        Icons.Rounded.BookmarkBorder, TileHue.Blue, stringResource(R.string.app_filter_watchlist),
-        stringResource(R.string.app_home_row_watchlist_hint),
-    )
-    HomeRowSlot.TOP_RATED -> RowFace(
-        Icons.Rounded.Star, TileHue.Amber, stringResource(R.string.app_top_rated),
-        stringResource(R.string.app_home_row_top_rated_hint),
-    )
-    HomeRowSlot.GENRE -> RowFace(
-        Icons.Rounded.Category, TileHue.Pink, stringResource(R.string.app_home_row_genre),
-        stringResource(R.string.app_home_row_genre_hint),
-    )
-    HomeRowSlot.COLLECTION -> RowFace(
-        Icons.Rounded.VideoLibrary, TileHue.Indigo, stringResource(R.string.app_home_row_collection),
-        stringResource(R.string.app_home_row_collection_hint),
-    )
-    HomeRowSlot.RECENT -> RowFace(
-        Icons.Rounded.NewReleases, TileHue.Green, stringResource(R.string.app_sort_recent),
-        stringResource(R.string.app_home_row_recent_hint),
-    )
-    HomeRowSlot.VIDEOS -> RowFace(
-        Icons.Rounded.Videocam, TileHue.Orange, stringResource(R.string.app_section_videos),
-        stringResource(R.string.app_home_row_videos_hint),
-    )
-    null -> HomeRows.savedIdOf(key)?.let(settings::savedRow)?.let { saved ->
-        RowFace(Icons.Rounded.FilterList, TileHue.Teal, saved.name, stringResource(R.string.app_home_row_saved_hint))
-    }
+private fun faceOf(slot: HomeRowSlot): RowFace = when (slot) {
+    HomeRowSlot.CONTINUE -> RowFace(Icons.Rounded.PlayCircle, TileHue.Red, Setting.HOME_CONTINUE)
+    HomeRowSlot.WATCHLIST -> RowFace(Icons.Rounded.BookmarkBorder, TileHue.Blue, Setting.HOME_WATCHLIST)
+    HomeRowSlot.TOP_RATED -> RowFace(Icons.Rounded.Star, TileHue.Amber, Setting.HOME_TOP_RATED)
+    HomeRowSlot.GENRE -> RowFace(Icons.Rounded.Category, TileHue.Pink, Setting.HOME_GENRE)
+    HomeRowSlot.COLLECTION -> RowFace(Icons.Rounded.VideoLibrary, TileHue.Indigo, Setting.HOME_COLLECTION)
+    HomeRowSlot.RECENT -> RowFace(Icons.Rounded.NewReleases, TileHue.Green, Setting.HOME_RECENT)
+    HomeRowSlot.VIDEOS -> RowFace(Icons.Rounded.Videocam, TileHue.Orange, Setting.HOME_VIDEOS)
 }
 
 /**
@@ -96,10 +71,9 @@ internal fun HomeRowsScreen() {
         item(key = "automatic") {
             SettingsSection(stringResource(R.string.app_settings_home_rows)) {
                 SettingsSwitchLink(
+                    setting = Setting.HOME_AUTO,
                     icon = Icons.Rounded.AutoAwesome,
                     hue = TileHue.Violet,
-                    title = stringResource(R.string.app_home_rows_auto),
-                    description = stringResource(R.string.app_home_rows_auto_hint),
                     checked = automatic,
                     // Off keeps Home as the switches below show it, which is what the owner then edits.
                     onChange = { want ->
@@ -111,25 +85,40 @@ internal fun HomeRowsScreen() {
         item(key = "rows") {
             SettingsSection(stringResource(R.string.app_home_rows_section)) {
                 ReorderList(reorder, saved, onSave = { next -> model.updateSettings { it.withHomeOrder(next) } }) { key, modifier, handle ->
-                    val face = faceOf(key, settings) ?: return@ReorderList
+                    val checked = settings.homeRowOn(key)
+                    val onChange = { want: Boolean -> model.updateSettings { it.withHomeRow(key, want) } }
+                    val slot = HomeRowSlot.of(key)
+                    if (slot != null) {
+                        val face = faceOf(slot)
+                        SettingsSwitchLink(
+                            setting = face.setting,
+                            icon = face.icon,
+                            hue = face.hue,
+                            checked = checked,
+                            onChange = onChange,
+                            modifier = modifier,
+                            trailing = handle,
+                        )
+                        return@ReorderList
+                    }
+                    // A row saved from Library is the owner's own data: it has his name for it, and a delete button.
                     val savedId = HomeRows.savedIdOf(key)
+                    val saved = savedId?.let(settings::savedRow) ?: return@ReorderList
                     SettingsSwitchLink(
-                        icon = face.icon,
-                        hue = face.hue,
-                        title = face.title,
-                        description = face.hint,
-                        checked = settings.homeRowOn(key),
-                        onChange = { want -> model.updateSettings { it.withHomeRow(key, want) } },
+                        icon = Icons.Rounded.FilterList,
+                        hue = TileHue.Teal,
+                        title = saved.name,
+                        description = stringResource(R.string.app_home_row_saved_hint),
+                        checked = checked,
+                        onChange = onChange,
                         modifier = modifier,
                         trailing = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (savedId != null) {
-                                    GlassIconButton(
-                                        icon = Icons.Rounded.DeleteOutline,
-                                        contentDescription = stringResource(R.string.app_home_row_delete),
-                                        onClick = { model.updateSettings { it.withoutSavedRow(savedId) } },
-                                    )
-                                }
+                                GlassIconButton(
+                                    icon = Icons.Rounded.DeleteOutline,
+                                    contentDescription = stringResource(R.string.app_home_row_delete),
+                                    onClick = { model.updateSettings { it.withoutSavedRow(savedId) } },
+                                )
                                 handle()
                             }
                         },

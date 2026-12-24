@@ -126,32 +126,29 @@ internal fun AppearanceScreen() {
     SettingsPage(stringResource(R.string.app_settings_appearance)) {
         item(key = "preview") { AppearancePreview() }
         item(key = "theme") {
-            ThemePicker(stringResource(R.string.app_appearance_theme), ThemeRows, settings, model::updateSettings)
+            ThemePicker(Setting.THEME, ThemeRows, settings, model::updateSettings)
         }
         item(key = "gradients") {
-            ThemePicker(stringResource(R.string.app_appearance_gradients), GradientRows, settings, model::updateSettings)
+            ThemePicker(Setting.GRADIENTS, GradientRows, settings, model::updateSettings)
         }
         item(key = "accent") { AccentPicker(settings, model::updateSettings, onPickAny = picker::open) }
         item(key = "custom") { CustomThemeEditor(settings, model::updateSettings) }
         item(key = "options") {
             SettingsSection(stringResource(R.string.app_appearance_options)) {
                 ToggleRow(
-                    title = stringResource(R.string.app_follow_phone),
-                    description = stringResource(R.string.app_follow_phone_hint),
+                    setting = Setting.FOLLOW_PHONE,
                     checked = settings.followSystem,
                     onChange = { value -> model.updateSettings { it.copy(followSystem = value) } },
                 )
                 SettingsDivider()
                 ToggleRow(
-                    title = stringResource(R.string.app_cover_tint),
-                    description = stringResource(R.string.app_cover_tint_hint),
+                    setting = Setting.COVER_TINT,
                     checked = settings.coverTint,
                     onChange = { value -> model.updateSettings { it.copy(coverTint = value) } },
                 )
                 SettingsDivider()
                 ToggleRow(
-                    title = stringResource(R.string.app_glow),
-                    description = stringResource(R.string.app_glow_hint),
+                    setting = Setting.GLOW,
                     checked = settings.glow,
                     onChange = { value -> model.updateSettings { it.copy(glow = value) } },
                 )
@@ -222,12 +219,12 @@ private fun AppSettings.lookOf(theme: FrameThemeId): FrameLook =
     toLook().copy(theme = theme, custom = null, followSystem = false)
 
 @Composable
-private fun ThemePicker(label: String, rows: List<List<Pair<ThemeId, FrameThemeId>>>, settings: AppSettings, update: Update) {
+private fun ThemePicker(setting: Setting, rows: List<List<Pair<ThemeId, FrameThemeId>>>, settings: AppSettings, update: Update) {
     Column(
-        modifier = Modifier.padding(top = FrameSpacing.S16).selectableGroup(),
+        modifier = Modifier.settingAnchor(setting).padding(top = FrameSpacing.S16).selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(FrameSpacing.S8),
     ) {
-        SectionLabel(label)
+        SectionLabel(stringResource(setting.title))
         rows.forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -300,10 +297,10 @@ private fun AccentPicker(settings: AppSettings, update: Update, onPickAny: () ->
         }
     }
     Column(
-        modifier = Modifier.padding(top = FrameSpacing.S16).selectableGroup(),
+        modifier = Modifier.settingAnchor(Setting.ACCENT).padding(top = FrameSpacing.S16).selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(FrameSpacing.S4),
     ) {
-        SectionLabel(stringResource(R.string.app_appearance_accent))
+        SectionLabel(stringResource(Setting.ACCENT.title))
         dots.chunked(AccentsPerRow).forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -337,7 +334,7 @@ private fun CustomThemeEditor(settings: AppSettings, update: Update) {
         }
     }
 
-    SettingsSection(stringResource(R.string.app_custom_theme)) {
+    SettingsSection(Setting.CUSTOM_THEME) {
         Row(
             modifier = Modifier.padding(FrameSpacing.S16),
             horizontalArrangement = Arrangement.spacedBy(FrameSpacing.S16),
@@ -369,15 +366,15 @@ private fun CustomThemeEditor(settings: AppSettings, update: Update) {
             }
         }
         Text(
-            text = stringResource(R.string.app_custom_hint),
+            text = Setting.CUSTOM_THEME.hintText().orEmpty(),
             style = FrameType.Label,
             color = FrameColors.SecondaryText,
             modifier = Modifier.padding(horizontal = FrameSpacing.S24),
         )
         OutlinePill(
-            text = stringResource(R.string.app_custom_reset),
+            text = stringResource(Setting.RESET_LOOK.title),
             onClick = { update(::defaultLook) },
-            modifier = Modifier.fillMaxWidth().padding(FrameSpacing.S16),
+            modifier = Modifier.settingAnchor(Setting.RESET_LOOK).fillMaxWidth().padding(FrameSpacing.S16),
             icon = Icons.Rounded.Refresh,
         )
     }

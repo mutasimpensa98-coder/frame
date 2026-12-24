@@ -1,6 +1,5 @@
 package com.frameglass.player.settings
 
-import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -50,14 +49,14 @@ private val BarSection.hue: TileHue
         BarSection.SETTINGS -> TileHue.Grey
     }
 
-@get:StringRes
-private val BarSection.hint: Int
+/** The row of a section on this page, which is where search finds it. Its name and its hint come from there. */
+internal val BarSection.setting: Setting
     get() = when (this) {
-        BarSection.HOME -> R.string.app_bar_home_hint
-        BarSection.FOLDERS -> R.string.app_bar_folders_hint
-        BarSection.LIBRARY -> R.string.app_bar_library_hint
-        BarSection.SEARCH -> R.string.app_bar_search_hint
-        BarSection.SETTINGS -> R.string.app_bar_settings_hint
+        BarSection.HOME -> Setting.BAR_HOME
+        BarSection.FOLDERS -> Setting.BAR_FOLDERS
+        BarSection.LIBRARY -> Setting.BAR_LIBRARY
+        BarSection.SEARCH -> Setting.BAR_SEARCH
+        BarSection.SETTINGS -> Setting.BAR_SETTINGS
     }
 
 // The preview bar and its caption stand over the end of the list.
@@ -91,10 +90,11 @@ internal fun BarSectionsScreen() {
                         val on = section in enabled
                         val held = on && !BarSections.canTurnOff(section, enabled)
                         SettingsSwitchLink(
+                            setting = section.setting,
                             icon = section.icon,
                             hue = section.hue,
-                            title = stringResource(section.label),
-                            description = stringResource(if (held) R.string.app_bar_last else section.hint),
+                            // The last page of videos that is on says why its switch does not move.
+                            description = if (held) stringResource(R.string.app_bar_last) else section.setting.hintText().orEmpty(),
                             checked = on,
                             enabled = !held,
                             // Worked out from what is stored at that moment, so two quick taps cannot empty the bar.

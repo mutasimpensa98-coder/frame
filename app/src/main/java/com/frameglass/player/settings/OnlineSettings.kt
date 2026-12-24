@@ -51,8 +51,7 @@ internal fun OnlineSettingsScreen() {
         item(key = "online") {
             SettingsSection(stringResource(R.string.app_settings_online)) {
                 ToggleRow(
-                    title = stringResource(R.string.app_online),
-                    description = stringResource(R.string.app_online_hint),
+                    setting = Setting.ONLINE_FEATURES,
                     checked = settings.onlineFeatures,
                     onChange = { value -> model.updateSettings { it.copy(onlineFeatures = value) } },
                 )
@@ -64,9 +63,8 @@ internal fun OnlineSettingsScreen() {
                 }
                 ServiceRow(
                     kind = ApiKeyKind.TMDB,
-                    title = stringResource(R.string.app_service_tmdb),
+                    setting = Setting.TMDB,
                     sheetTitle = stringResource(R.string.app_key_tmdb),
-                    description = stringResource(R.string.app_key_tmdb_hint),
                     service = services?.tmdb,
                     offMeaning = stringResource(R.string.app_service_tmdb_off),
                     extraNote = fallback,
@@ -80,9 +78,8 @@ internal fun OnlineSettingsScreen() {
             SettingsSection(stringResource(R.string.app_settings_imdb)) {
                 ServiceRow(
                     kind = ApiKeyKind.OMDB,
-                    title = stringResource(R.string.app_service_omdb),
+                    setting = Setting.OMDB,
                     sheetTitle = stringResource(R.string.app_key_omdb),
-                    description = stringResource(R.string.app_service_omdb_hint),
                     service = services?.imdb,
                     offMeaning = stringResource(R.string.app_service_omdb_off),
                     onEnabled = { value -> model.updateSettings { it.copy(imdbEnabled = value) } },
@@ -92,38 +89,23 @@ internal fun OnlineSettingsScreen() {
         item(key = "subtitles") {
             SettingsSection(stringResource(R.string.app_online_subtitles)) {
                 SettingRow(
-                    title = stringResource(R.string.app_online_subtitles_keyless_title),
-                    description = stringResource(R.string.app_online_subtitles_keyless),
+                    setting = Setting.SUBTITLE_SITES,
                 )
                 SettingsDivider()
-                KeyRow(
-                    ApiKeyKind.OPENSUBTITLES,
-                    stringResource(R.string.app_key_opensubtitles),
-                    stringResource(R.string.app_key_subtitles_hint),
-                )
+                KeyRow(ApiKeyKind.OPENSUBTITLES, Setting.KEY_OPENSUBTITLES)
                 SettingsDivider()
-                KeyRow(
-                    ApiKeyKind.SUBDL,
-                    stringResource(R.string.app_key_subdl),
-                    stringResource(R.string.app_key_subtitles_hint),
-                )
+                KeyRow(ApiKeyKind.SUBDL, Setting.KEY_SUBDL)
                 SettingsDivider()
-                KeyRow(
-                    ApiKeyKind.SUBSOURCE,
-                    stringResource(R.string.app_key_subsource),
-                    stringResource(R.string.app_key_subtitles_hint),
-                )
+                KeyRow(ApiKeyKind.SUBSOURCE, Setting.KEY_SUBSOURCE)
                 SettingsDivider()
                 ToggleRow(
-                    title = stringResource(R.string.app_send_release),
-                    description = stringResource(R.string.app_send_release_hint),
+                    setting = Setting.SEND_RELEASE,
                     checked = settings.sendReleaseName,
                     onChange = { value -> model.updateSettings { it.copy(sendReleaseName = value) } },
                 )
                 SettingsDivider()
                 ToggleRow(
-                    title = stringResource(R.string.app_send_hash),
-                    description = stringResource(R.string.app_send_hash_hint),
+                    setting = Setting.SEND_HASH,
                     checked = settings.sendFileHash,
                     onChange = { value -> model.updateSettings { it.copy(sendFileHash = value) } },
                 )
@@ -140,9 +122,8 @@ internal fun OnlineSettingsScreen() {
 @Composable
 private fun ServiceRow(
     kind: ApiKeyKind,
-    title: String,
+    setting: Setting,
     sheetTitle: String,
-    description: String,
     service: ServiceSwitch?,
     offMeaning: String,
     onEnabled: (Boolean) -> Unit,
@@ -153,9 +134,10 @@ private fun ServiceRow(
         stringResource(R.string.app_service_needs_key).takeIf { service?.switchable == false },
         extraNote,
     )
+    val title = stringResource(setting.title)
     SettingRow(
-        title = title,
-        description = description + "\n" + offMeaning,
+        setting = setting,
+        description = setting.hintText().orEmpty() + "\n" + offMeaning,
         value = service?.let { stringResource(if (it.hasKey) R.string.app_key_state_added else R.string.app_key_state_none) },
         onClick = sheet::open,
         notes = notes,
@@ -175,18 +157,17 @@ private fun ServiceRow(
 
 /** A key is typed once, stored encrypted, and never shown again. */
 @Composable
-private fun KeyRow(kind: ApiKeyKind, title: String, description: String) {
+private fun KeyRow(kind: ApiKeyKind, setting: Setting) {
     val store = LocalContext.current.frameServices.settings
     val present by remember(kind) { store.hasKey(kind) }.collectAsStateWithLifecycle(false)
     val sheet = rememberGlassSheetState()
     SettingRow(
-        title = title,
-        description = description,
+        setting = setting,
         value = stringResource(if (present) R.string.app_key_added else R.string.app_key_none),
         onClick = sheet::open,
         modifier = Modifier.glassSheetOrigin(sheet),
     )
-    KeySheet(sheet, kind, title, present)
+    KeySheet(sheet, kind, stringResource(setting.title), present)
 }
 
 /** The typed text lives only in memory while the sheet is open, so a key never reaches saved state. */
@@ -240,8 +221,7 @@ private fun ServerRow(settings: AppSettings, update: ((AppSettings) -> AppSettin
     val sheet = rememberGlassSheetState()
     val custom = settings.tmdbBaseUrl != DefaultTmdbUrl
     SettingRow(
-        title = stringResource(R.string.app_tmdb_server),
-        description = stringResource(R.string.app_tmdb_server_hint),
+        setting = Setting.TMDB_SERVER,
         value = if (custom) {
             settings.tmdbBaseUrl.removePrefix("https://")
         } else {
