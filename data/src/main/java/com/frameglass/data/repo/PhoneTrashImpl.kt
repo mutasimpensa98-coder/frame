@@ -53,7 +53,9 @@ internal class PhoneTrashImpl(
 
     private suspend fun reload() = withContext(Dispatchers.IO) {
         val rows = store.trashed()
-        state.value = TrashRules.contents(rows, frames(rows))
+        // The pictures are a nicety read from the library: without them the page still lists the trash.
+        val frames = runCatching { frames(rows) }.getOrDefault(emptyMap())
+        state.value = TrashRules.contents(rows, frames)
     }
 
     /** The picture Frame keeps for a trashed video it knew: the row whose path the video had before the delete. */

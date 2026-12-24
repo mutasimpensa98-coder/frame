@@ -141,7 +141,17 @@ internal fun TrashScreen() {
             }
         }
         TopGlassBar(
-            title = stringResource(R.string.app_trash_title),
+            // While rows are being picked the bar counts them: the two buttons at the bottom need the whole width.
+            title = if (selection.active) {
+                metaLine(
+                    listOf(
+                        pluralStringResource(R.plurals.app_media_selected, selection.count, selection.count),
+                        fileSizeLabel(selection.items.sumOf { it.totalBytes }),
+                    ),
+                )
+            } else {
+                stringResource(R.string.app_trash_title)
+            },
             scrolled = { list.glassScrolled() },
             navigation = { BackButton() },
             actions = {
@@ -163,36 +173,23 @@ internal fun TrashScreen() {
         if (selection.active) {
             val picked = selection.items
             SelectionBarSurface(Modifier.align(Alignment.BottomCenter)) {
-                Column(
+                Row(
                     modifier = Modifier.padding(horizontal = FrameSpacing.S16, vertical = FrameSpacing.S8),
-                    verticalArrangement = Arrangement.spacedBy(FrameSpacing.S8),
+                    horizontalArrangement = Arrangement.spacedBy(FrameSpacing.S12),
                 ) {
-                    Text(
-                        text = metaLine(
-                            listOf(
-                                pluralStringResource(R.plurals.app_media_selected, picked.size, picked.size),
-                                fileSizeLabel(picked.sumOf { it.totalBytes }),
-                            ),
-                        ),
-                        style = FrameType.Label,
-                        color = FrameColors.White,
-                        maxLines = 1,
+                    OutlinePill(
+                        text = stringResource(R.string.app_trash_restore),
+                        onClick = { flow.restore(picked, onDone = selection::clear) },
+                        modifier = Modifier.weight(1f),
+                        icon = Icons.Rounded.RestoreFromTrash,
+                        enabled = picked.isNotEmpty(),
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(FrameSpacing.S12)) {
-                        OutlinePill(
-                            text = stringResource(R.string.app_trash_restore),
-                            onClick = { flow.restore(picked, onDone = selection::clear) },
-                            modifier = Modifier.weight(1f),
-                            icon = Icons.Rounded.RestoreFromTrash,
-                            enabled = picked.isNotEmpty(),
-                        )
-                        DangerPill(
-                            text = stringResource(R.string.app_trash_delete),
-                            onClick = { flow.delete(picked, onDone = selection::clear) },
-                            modifier = Modifier.weight(1f),
-                            enabled = picked.isNotEmpty(),
-                        )
-                    }
+                    DangerPill(
+                        text = stringResource(R.string.app_trash_delete),
+                        onClick = { flow.delete(picked, onDone = selection::clear) },
+                        modifier = Modifier.weight(1f),
+                        enabled = picked.isNotEmpty(),
+                    )
                 }
             }
         }
