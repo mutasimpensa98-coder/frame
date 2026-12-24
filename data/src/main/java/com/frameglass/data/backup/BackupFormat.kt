@@ -131,6 +131,7 @@ internal data class BackupSettings(
     val afterVideoEnds: String? = null,
     val equaliserOn: Boolean? = null,
     val equaliser: String? = null,
+    val playerClock: Boolean? = null,
     // ---- End of player plus. ----
     // ---- Library plus (owner requests of 2026-11-29). Keep this block whole. ----
     /**
@@ -175,6 +176,7 @@ internal data class BackupSettings(
         afterVideoEnds = AfterVideoEnds.parse(afterVideoEnds) ?: current.afterVideoEnds,
         equaliserOn = equaliserOn ?: current.equaliserOn,
         equaliser = EqualiserChoice.normalise(equaliser) ?: current.equaliser,
+        playerClock = playerClock ?: current.playerClock,
     )
 
     private fun playerPlusOf(s: AppSettings) = copy(
@@ -184,6 +186,7 @@ internal data class BackupSettings(
         afterVideoEnds = s.afterVideoEnds.name,
         equaliserOn = s.equaliserOn,
         equaliser = EqualiserChoice.normalise(s.equaliser),
+        playerClock = s.playerClock,
     )
     // ---- End of player plus. ----
     // ---- Library plus (owner requests of 2026-11-29): restored and saved apart from the lists below. ----

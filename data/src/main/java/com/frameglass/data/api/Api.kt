@@ -492,6 +492,11 @@ data class AppSettings(
     val equaliserOn: Boolean = false,
     /** The equaliser's setting as EqualiserChoice writes it. Null until the owner picks: the device's flat bands. */
     val equaliser: String? = null,
+    /**
+     * The phone's clock beside the player's time readout (owner request of 2026-12-24). On by default. It shows and
+     * keeps time only while the controls show.
+     */
+    val playerClock: Boolean = true,
     // ---- End of player plus. ----
     // ---- Library plus (owner requests of 2026-11-29). Keep this block whole; see ApiLibraryPlus.kt. ----
     /**
