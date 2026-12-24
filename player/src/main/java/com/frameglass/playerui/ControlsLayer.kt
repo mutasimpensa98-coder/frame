@@ -64,6 +64,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.ScreenRotation
@@ -1101,25 +1102,50 @@ private fun SkipAndNext(session: PlayerSession, ui: PlayerUiState, actions: Play
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = EdgeGutter, vertical = FrameSpacing.S16),
     ) {
-        Box(Modifier.align(Alignment.BottomEnd).padding(bottom = lift)) {
-            AnimatedVisibility(visible = state.deleteOffer, enter = fadeIn(), exit = fadeOut()) {
-                DeleteOfferCard(session, actions)
-            }
-            AnimatedVisibility(visible = next != null, enter = fadeIn(), exit = fadeOut()) {
-                if (next != null) NextEpisodeCard(session, next)
-            }
-            AnimatedVisibility(visible = next == null && !state.deleteOffer && skipLabel != null, enter = fadeIn(), exit = fadeOut()) {
-                if (skipLabel != null) WhitePill(stringResource(skipLabel), session::skipSegment)
-            }
-            // No credits data: a light button in the last minute, which never counts down.
-            AnimatedVisibility(visible = next == null && !state.deleteOffer && skipLabel == null && state.nextHint, enter = fadeIn(), exit = fadeOut()) {
+        Column(Modifier.align(Alignment.BottomEnd).padding(bottom = lift), horizontalAlignment = Alignment.End) {
+            // «ابدأ من الأول» (owner request of 2026-12-24): the video resumed where it was left. The pill stands
+            // above Skip intro and the light Next button when they share the corner, and covers neither.
+            val restart = RestartOffer.visible(state.restartOffer, next != null, state.deleteOffer, ui.locked)
+            val pillBelow = skipLabel != null || state.nextHint
+            AnimatedVisibility(visible = restart, enter = fadeIn(), exit = fadeOut()) {
                 OutlinePill(
-                    // In a queue what follows is not always an episode.
-                    text = stringResource(if (state.queue != null) R.string.player_queue_next else R.string.player_next_light),
-                    onClick = session::playNext,
-                    icon = Icons.Rounded.SkipNext,
+                    text = stringResource(R.string.player_restart),
+                    onClick = {
+                        session.restartFromBeginning()
+                        ui.touch()
+                    },
+                    modifier = Modifier.padding(bottom = if (pillBelow) FrameSpacing.S8 else 0.dp),
+                    icon = Icons.Rounded.Replay,
                 )
             }
+            CornerCards(session, actions, skipLabel)
+        }
+    }
+}
+
+/** What always had the corner: the delete offer, the next-episode card, Skip intro and the light Next button, one at a time. */
+@Composable
+private fun CornerCards(session: PlayerSession, actions: PlayerActions, @StringRes skipLabel: Int?) {
+    val state = session.state
+    val next = state.next
+    Box {
+        AnimatedVisibility(visible = state.deleteOffer, enter = fadeIn(), exit = fadeOut()) {
+            DeleteOfferCard(session, actions)
+        }
+        AnimatedVisibility(visible = next != null, enter = fadeIn(), exit = fadeOut()) {
+            if (next != null) NextEpisodeCard(session, next)
+        }
+        AnimatedVisibility(visible = next == null && !state.deleteOffer && skipLabel != null, enter = fadeIn(), exit = fadeOut()) {
+            if (skipLabel != null) WhitePill(stringResource(skipLabel), session::skipSegment)
+        }
+        // No credits data: a light button in the last minute, which never counts down.
+        AnimatedVisibility(visible = next == null && !state.deleteOffer && skipLabel == null && state.nextHint, enter = fadeIn(), exit = fadeOut()) {
+            OutlinePill(
+                // In a queue what follows is not always an episode.
+                text = stringResource(if (state.queue != null) R.string.player_queue_next else R.string.player_next_light),
+                onClick = session::playNext,
+                icon = Icons.Rounded.SkipNext,
+            )
         }
     }
 }

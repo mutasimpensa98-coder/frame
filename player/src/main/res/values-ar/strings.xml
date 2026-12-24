@@ -279,4 +279,5 @@
 
     <!-- The clock and resume any video (owner requests of 2026-12-24) -->
     <string name="player_clock_now">الساعة الآن %1$s</string>
+    <string name="player_restart">ابدأ من الأول</string>
 </resources>

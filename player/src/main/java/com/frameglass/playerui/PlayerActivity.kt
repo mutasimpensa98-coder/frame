@@ -354,7 +354,8 @@ class PlayerActivity : ComponentActivity(), PlayerActions, PlayerWindow {
         val state = session.state
         return !ui.inPip && (
             ui.controlsVisible || ui.sheet != null || ui.feedback != null || ui.scrub != null || ui.unlockVisible ||
-                state.next != null || state.nextHint || state.deleteOffer || state.segment != null || state.failure != null
+                state.next != null || state.nextHint || state.deleteOffer || state.segment != null || state.failure != null ||
+                state.restartOffer
             )
     }
 
