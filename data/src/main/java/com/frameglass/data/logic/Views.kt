@@ -242,7 +242,11 @@ internal object HomeBuilder {
             year = info.title.year,
             dominantColor = info.title.dominantColor,
             secondColor = info.title.secondColor,
-            resumable = if (info.isMovie) playable?.inProgress == true else info.started && ResumeLogic.pick(info.playables) != null,
+            resumable = if (info.isMovie) {
+                playable?.inProgress == true || playable?.rewatch == true
+            } else {
+                info.started && ResumeLogic.pick(info.playables) != null
+            },
             play = playable?.ref(),
             clip = info.isClip,
         )

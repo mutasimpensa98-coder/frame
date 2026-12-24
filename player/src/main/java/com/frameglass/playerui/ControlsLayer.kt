@@ -64,7 +64,9 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Speaker
@@ -102,6 +104,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -194,6 +199,14 @@ private val LoopIconSize = 18.dp
 private val LoopCloseSize = 36.dp
 private val WideRowWidth = 520.dp
 
+/** The clock icon stands as tall as the digits beside it, so the clock pill is exactly as tall as the readout. */
+private val ClockIconSize = 16.dp
+private val ClockIconGap = FrameSpacing.S4
+private val TimePillPadding = FrameSpacing.S12
+
+/** Digits differ in width, and the readout is measured before it shows them all, so its width is taken this much wider. */
+private val ReadoutSlack = FrameSpacing.S8
+
 internal val AspectMode.label: Int
     @StringRes get() = when (this) {
         AspectMode.FIT -> R.string.player_aspect_fit
@@ -243,7 +256,7 @@ internal fun ControlsLayer(session: PlayerSession, ui: PlayerUiState, actions: P
     Box(Modifier.fillMaxSize()) {
         if (failure == null) GestureLayer(session, ui, actions)
         if (chromeAlpha > 0f) {
-            Chrome(session, ui, actions, Modifier.graphicsLayer { alpha = chromeAlpha })
+            Chrome(session, ui, actions, showChrome, Modifier.graphicsLayer { alpha = chromeAlpha })
         }
         if (failure == null && ui.sheet == null) {
             if (ui.locked) UnlockButton(ui, actions)
@@ -346,9 +359,12 @@ private class PlayerGestureTarget(
     override fun pinchEnd() = actions.pinchEnded()
 }
 
-/** The fallback of brief 7.5 for now: scrims and tinted pills, with no blur over the video. */
+/**
+ * The fallback of brief 7.5 for now: scrims and tinted pills, with no blur over the video. [shown] is false while
+ * the controls only fade away.
+ */
 @Composable
-private fun Chrome(session: PlayerSession, ui: PlayerUiState, actions: PlayerActions, modifier: Modifier) {
+private fun Chrome(session: PlayerSession, ui: PlayerUiState, actions: PlayerActions, shown: Boolean, modifier: Modifier) {
     val density = LocalDensity.current
     Box(modifier.fillMaxSize()) {
         Box(
@@ -380,7 +396,7 @@ private fun Chrome(session: PlayerSession, ui: PlayerUiState, actions: PlayerAct
                 GlassIconButton(Icons.Rounded.Lock, stringResource(R.string.player_lock), { actions.lock(true) })
             }
             Transport(session, ui, Modifier.align(Alignment.Center))
-            BottomCluster(session, ui, actions, Modifier.align(Alignment.BottomCenter))
+            BottomCluster(session, ui, actions, shown, Modifier.align(Alignment.BottomCenter))
         }
     }
 }
@@ -449,55 +465,103 @@ private fun TransportButton(icon: ImageVector, @StringRes label: Int, size: Dp, 
 }
 
 @Composable
-private fun BottomCluster(session: PlayerSession, ui: PlayerUiState, actions: PlayerActions, modifier: Modifier) {
+private fun BottomCluster(session: PlayerSession, ui: PlayerUiState, actions: PlayerActions, shown: Boolean, modifier: Modifier) {
     val state = session.state
     val item = state.item
-    Column(
-        modifier
-            .fillMaxWidth()
-            .onGloballyPositioned { coordinates ->
-                val root = coordinates.findRootCoordinates()
-                ui.chromeHeight = (root.size.height - coordinates.boundsInRoot().top).roundToInt()
-            },
-    ) {
-        if (item != null) {
-            Text(
-                text = bidiIsolate(item.title),
-                style = FrameType.Title,
-                color = FrameColors.OnMedia,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            item.subtitle?.let { line ->
-                Text(
-                    text = bidiIsolate(line),
-                    style = FrameType.Label,
-                    color = FrameColors.OnMedia,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+    // «الساعة الحالية بجانب توقيت الحلقة» (owner request of 2026-12-24). It keeps time only while the controls show.
+    val clockOn = state.settings.playerClock
+    val clock = if (clockOn) rememberClockText(PlayerClock.runs(clockOn, shown, ui.resumed)) else null
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val wide = maxWidth >= WideRowWidth
+        val width = maxWidth
+        val clockBeside = clock != null && clockFitsBesideReadout(clock, state, width, wide)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .onGloballyPositioned { coordinates ->
+                    val root = coordinates.findRootCoordinates()
+                    ui.chromeHeight = (root.size.height - coordinates.boundsInRoot().top).roundToInt()
+                },
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                Column(Modifier.weight(1f)) {
+                    if (item != null) {
+                        Text(
+                            text = bidiIsolate(item.title),
+                            style = FrameType.Title,
+                            color = FrameColors.OnMedia,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        item.subtitle?.let { line ->
+                            Text(
+                                text = bidiIsolate(line),
+                                style = FrameType.Label,
+                                color = FrameColors.OnMedia,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                // The readout's line has no room for the clock, so it stands above the end of the seek bar, where
+                // only the title gives way.
+                if (clock != null && !clockBeside) ClockPill(clock, ui, Modifier.padding(start = FrameSpacing.S8))
             }
-        }
-        SeekBar(session, ui)
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            if (maxWidth >= WideRowWidth) {
+            SeekBar(session, ui)
+            if (wide) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     // The buttons get what the time leaves, and are told how much that is.
                     BoxWithConstraints(Modifier.weight(1f)) {
                         IconRow(session, ui, actions, maxWidth)
                     }
+                    if (clock != null && clockBeside) ClockPill(clock, ui, Modifier.padding(end = FrameSpacing.S8))
                     TimePill(state, ui)
                 }
             } else {
                 // A portrait video has no room for both on one line.
-                val width = maxWidth
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(FrameSpacing.S8)) {
-                    TimePill(state, ui, Modifier.align(Alignment.End))
+                    Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(FrameSpacing.S8)) {
+                        if (clock != null && clockBeside) ClockPill(clock, ui)
+                        TimePill(state, ui)
+                    }
                     IconRow(session, ui, actions, width, Modifier.align(Alignment.CenterHorizontally))
                 }
             }
         }
     }
+}
+
+/**
+ * Whether the clock has its place beside the readout ([ClockRoom]). On a [wide] line the owner's buttons stand on
+ * the same line and keep every place they have without the clock. The two pills are measured as text before they
+ * are drawn. The readout is taken at its widest, with the video's whole length on both sides, so the answer does not
+ * change as the seconds run.
+ */
+@Composable
+private fun clockFitsBesideReadout(clock: String, state: PlayerState, width: Dp, wide: Boolean): Boolean {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val length = formatTime(state.durationMs)
+    val readout = remember(length, measurer, density) {
+        val text = measurer.measure(bidiIsolate("$length / $length"), FrameType.Label, maxLines = 1).size.width
+        with(density) { text.toDp() } + TimePillPadding * 2 + ReadoutSlack
+    }
+    val pill = remember(clock, measurer, density) {
+        val text = measurer.measure(bidiIsolate(clock), FrameType.Label, maxLines = 1).size.width
+        // A whole pixel more than the text measures, so rounding never tips a clock that does not fit into the line.
+        with(density) { (text + 1).toDp() } + TimePillPadding * 2 + ClockIconSize + ClockIconGap
+    }
+    val buttons = if (wide) state.settings.playerButtonRow().count { it.availableFor(state) } else 0
+    return ClockRoom.besideReadout(
+        lineWidth = width.value,
+        readoutWidth = readout.value,
+        clockWidth = pill.value,
+        gap = FrameSpacing.S8.value,
+        buttons = buttons,
+        buttonSize = RowIconSize.value,
+        padding = (RowPadding * 2).value,
+    )
 }
 
 /**
@@ -683,8 +747,30 @@ private fun TimePill(state: PlayerState, ui: PlayerUiState, modifier: Modifier =
             style = FrameType.Label,
             color = FrameColors.OnMedia,
             maxLines = 1,
-            modifier = Modifier.padding(horizontal = FrameSpacing.S12, vertical = FrameSpacing.S8),
+            modifier = Modifier.padding(horizontal = TimePillPadding, vertical = FrameSpacing.S8),
         )
+    }
+}
+
+/**
+ * The phone's time of day (owner request of 2026-12-24). A pill of its own with a clock on it, so it never reads as
+ * a third number of the readout beside it.
+ */
+@Composable
+private fun ClockPill(text: String, ui: PlayerUiState, modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.player_clock_now, bidiIsolate(text))
+    GlassSurface(GlassKind.Control, FrameShapes.Chip, modifier = modifier.blurRegion(ui, "clock"), blur = false) {
+        Row(
+            // Read aloud as one thing, "Time now 9:41", and not as a picture and a number.
+            Modifier
+                .clearAndSetSemantics { contentDescription = label }
+                .padding(horizontal = TimePillPadding, vertical = FrameSpacing.S8),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ClockIconGap),
+        ) {
+            Icon(Icons.Rounded.Schedule, null, Modifier.size(ClockIconSize), tint = FrameColors.OnMedia)
+            Text(text = bidiIsolate(text), style = FrameType.Label, color = FrameColors.OnMedia, maxLines = 1)
+        }
     }
 }
 
@@ -1016,25 +1102,50 @@ private fun SkipAndNext(session: PlayerSession, ui: PlayerUiState, actions: Play
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = EdgeGutter, vertical = FrameSpacing.S16),
     ) {
-        Box(Modifier.align(Alignment.BottomEnd).padding(bottom = lift)) {
-            AnimatedVisibility(visible = state.deleteOffer, enter = fadeIn(), exit = fadeOut()) {
-                DeleteOfferCard(session, actions)
-            }
-            AnimatedVisibility(visible = next != null, enter = fadeIn(), exit = fadeOut()) {
-                if (next != null) NextEpisodeCard(session, next)
-            }
-            AnimatedVisibility(visible = next == null && !state.deleteOffer && skipLabel != null, enter = fadeIn(), exit = fadeOut()) {
-                if (skipLabel != null) WhitePill(stringResource(skipLabel), session::skipSegment)
-            }
-            // No credits data: a light button in the last minute, which never counts down.
-            AnimatedVisibility(visible = next == null && !state.deleteOffer && skipLabel == null && state.nextHint, enter = fadeIn(), exit = fadeOut()) {
+        Column(Modifier.align(Alignment.BottomEnd).padding(bottom = lift), horizontalAlignment = Alignment.End) {
+            // «ابدأ من الأول» (owner request of 2026-12-24): the video resumed where it was left. The pill stands
+            // above Skip intro and the light Next button when they share the corner, and covers neither.
+            val restart = RestartOffer.visible(state.restartOffer, next != null, state.deleteOffer, ui.locked)
+            val pillBelow = skipLabel != null || state.nextHint
+            AnimatedVisibility(visible = restart, enter = fadeIn(), exit = fadeOut()) {
                 OutlinePill(
-                    // In a queue what follows is not always an episode.
-                    text = stringResource(if (state.queue != null) R.string.player_queue_next else R.string.player_next_light),
-                    onClick = session::playNext,
-                    icon = Icons.Rounded.SkipNext,
+                    text = stringResource(R.string.player_restart),
+                    onClick = {
+                        session.restartFromBeginning()
+                        ui.touch()
+                    },
+                    modifier = Modifier.padding(bottom = if (pillBelow) FrameSpacing.S8 else 0.dp),
+                    icon = Icons.Rounded.Replay,
                 )
             }
+            CornerCards(session, actions, skipLabel)
+        }
+    }
+}
+
+/** What always had the corner: the delete offer, the next-episode card, Skip intro and the light Next button, one at a time. */
+@Composable
+private fun CornerCards(session: PlayerSession, actions: PlayerActions, @StringRes skipLabel: Int?) {
+    val state = session.state
+    val next = state.next
+    Box {
+        AnimatedVisibility(visible = state.deleteOffer, enter = fadeIn(), exit = fadeOut()) {
+            DeleteOfferCard(session, actions)
+        }
+        AnimatedVisibility(visible = next != null, enter = fadeIn(), exit = fadeOut()) {
+            if (next != null) NextEpisodeCard(session, next)
+        }
+        AnimatedVisibility(visible = next == null && !state.deleteOffer && skipLabel != null, enter = fadeIn(), exit = fadeOut()) {
+            if (skipLabel != null) WhitePill(stringResource(skipLabel), session::skipSegment)
+        }
+        // No credits data: a light button in the last minute, which never counts down.
+        AnimatedVisibility(visible = next == null && !state.deleteOffer && skipLabel == null && state.nextHint, enter = fadeIn(), exit = fadeOut()) {
+            OutlinePill(
+                // In a queue what follows is not always an episode.
+                text = stringResource(if (state.queue != null) R.string.player_queue_next else R.string.player_next_light),
+                onClick = session::playNext,
+                icon = Icons.Rounded.SkipNext,
+            )
         }
     }
 }

@@ -124,6 +124,9 @@ private object Prefs {
     val afterVideoEnds = stringPreferencesKey(PlayerPlusKeys.AFTER_VIDEO_ENDS)
     val equaliserOn = booleanPreferencesKey(PlayerPlusKeys.EQUALISER_ON)
     val equaliser = stringPreferencesKey(PlayerPlusKeys.EQUALISER)
+
+    /** Absent until the owner moves the switch: the clock in the player is on. */
+    val playerClock = booleanPreferencesKey(PlayerPlusKeys.PLAYER_CLOCK)
     // ---- End of player plus. ----
     // ---- Library plus (owner requests of 2026-11-29). Keep this block whole. ----
     /** Both are absent until the owner changes Home's rows or saves a row from Library. */
@@ -147,6 +150,7 @@ internal object PlayerPlusKeys {
     const val AFTER_VIDEO_ENDS = "afterVideoEnds"
     const val EQUALISER_ON = "equaliserOn"
     const val EQUALISER = "equaliser"
+    const val PLAYER_CLOCK = "playerClock"
 }
 
 /** The preference names of Library plus. A name never changes once a build has shipped with it. */
@@ -208,6 +212,7 @@ internal object SettingsPrefs {
         afterVideoEnds = AfterVideoEnds.parse(p[Prefs.afterVideoEnds]) ?: s.afterVideoEnds,
         equaliserOn = p[Prefs.equaliserOn] ?: s.equaliserOn,
         equaliser = EqualiserChoice.normalise(p[Prefs.equaliser]),
+        playerClock = p[Prefs.playerClock] ?: s.playerClock,
     )
 
     private fun writePlayerPlus(p: MutablePreferences, s: AppSettings) {
@@ -221,6 +226,7 @@ internal object SettingsPrefs {
         if (s.equaliserOn == default.equaliserOn) p.remove(Prefs.equaliserOn) else p[Prefs.equaliserOn] = s.equaliserOn
         val equaliser = EqualiserChoice.normalise(s.equaliser)
         if (equaliser == null) p.remove(Prefs.equaliser) else p[Prefs.equaliser] = equaliser
+        if (s.playerClock == default.playerClock) p.remove(Prefs.playerClock) else p[Prefs.playerClock] = s.playerClock
     }
     // ---- End of player plus. ----
     // ---- Library plus (owner requests of 2026-11-29): read and written apart from the lists below. ----

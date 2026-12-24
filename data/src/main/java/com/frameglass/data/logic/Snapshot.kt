@@ -36,6 +36,13 @@ internal class Playable(
     val lastPlayedAt: Long get() = watch?.lastPlayedAt ?: 0
     val inProgress: Boolean get() = watch != null && !watch.watched && watch.positionMs > 0
     val started: Boolean get() = watched || inProgress
+
+    /**
+     * Watched, and left midway when it was played again (owner request of 2026-12-24). It opens where it was left,
+     * so its Play pill reads Resume. It is not [inProgress]: Continue watching and the progress bars keep meaning
+     * what is not finished yet.
+     */
+    val rewatch: Boolean get() = WatchRules.rewatch(watch)
     val firstSeenAt: Long get() = files.minOf { it.firstSeenAt }
 
     /** The probe crashed on it, or neither decoder could read one frame of it. */

@@ -12,6 +12,9 @@ import java.util.concurrent.TimeUnit
 internal object WatchRules {
     const val WATCHED_RATIO = 0.90
 
+    /** A video left before this has not really begun, so it opens from its start. */
+    const val RESUME_AFTER_MS = 5_000L
+
     fun onPosition(prev: WatchState?, key: String, titleId: Long?, positionMs: Long, durationMs: Long, now: Long): WatchState {
         val reached = durationMs > 0 && positionMs >= durationMs * WATCHED_RATIO
         return WatchState(
@@ -46,15 +49,21 @@ internal object WatchRules {
         )
 
     /**
-     * Watched titles restart from 0, except a rewatch cut off mid-way, which F-P15 must restore. Past the
-     * watched mark there is nothing worth restoring, so that case restarts as well.
+     * Where a video opens (owner request of 2026-12-24): any video left midway continues there, watched or not, so
+     * a rewatch picks up where it stopped, in this run of the app or a later one. The first [RESUME_AFTER_MS] are
+     * no place to come back to. A watched video left past the watched mark restarts, because nothing worth
+     * restoring is left of it; with no length known the mark cannot be placed, and the position is kept. A video
+     * that played to its end or was marked by hand holds position 0, so it restarts by itself.
      */
-    fun resumeMs(state: WatchState?, sessionLive: Boolean): Long {
-        if (state == null) return 0
+    fun resumeMs(state: WatchState?): Long {
+        if (state == null || state.positionMs < RESUME_AFTER_MS) return 0
         if (!state.watched) return state.positionMs
-        val midway = state.durationMs > 0 && state.positionMs < state.durationMs * WATCHED_RATIO
-        return if (sessionLive && midway) state.positionMs else 0
+        val pastMark = state.durationMs > 0 && state.positionMs >= state.durationMs * WATCHED_RATIO
+        return if (pastMark) 0 else state.positionMs
     }
+
+    /** True when [resumeMs] is a place inside a video already marked watched: a rewatch left midway. */
+    fun rewatch(state: WatchState?): Boolean = state?.watched == true && resumeMs(state) > 0
 
     fun merge(a: WatchState?, b: WatchState): WatchState {
         if (a == null) return b

@@ -955,6 +955,10 @@
     <string name="app_button_queue">التالي في القائمة</string>
     <string name="app_button_queue_hint">قائمة ما سيُشغَّل، للانتقال إلى أي فيديو. يظهر أثناء تشغيل قائمة.</string>
 
+    <!-- The clock in the player (owner request of 2026-12-24) -->
+    <string name="app_player_clock">الساعة في المشغّل</string>
+    <string name="app_player_clock_hint">وقت الهاتف بجانب توقيت الفيديو، عند ظهور أزرار المشغّل</string>
+
     <!-- Search in Settings (owner request of 2026-12-24). Keep this block whole. -->
     <string name="app_settings_search">بحث في الإعدادات</string>
     <string name="app_settings_search_nothing">لا يوجد إعداد بهذا الاسم</string>

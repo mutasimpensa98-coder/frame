@@ -222,6 +222,12 @@ internal class PlayerSession(context: Context) {
     /** The queue last moved backwards, so a video found gone on the way is skipped in that direction. */
     private var queueBackwards = false
 
+    /** The video that is loading starts where it was left, so «ابدأ من الأول» comes with its first picture. */
+    private var restartPending = false
+
+    /** Takes «ابدأ من الأول» away when nobody taps it. */
+    private var restartWait: Job? = null
+
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             state.isPlaying = isPlaying
@@ -243,6 +249,7 @@ internal class PlayerSession(context: Context) {
             if (playbackState == Player.STATE_READY && !switching) {
                 positionKnown = true
                 syncPosition()
+                if (restartPending) showRestartOffer()
                 // A private frame stays on the surface until the new item's first frame replaces it.
                 if (state.item?.isPrivate == false) setSecure(false)
             }
@@ -258,6 +265,10 @@ internal class PlayerSession(context: Context) {
             if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) {
                 lastTickMs = null
                 withdrawDeleteOffer(newPosition.positionMs)
+                // The owner moved through the video by hand, so the way back to its start is no longer on offer. One
+                // that still waits for the first picture stays: the seek that opens a video where it was left may be
+                // adjusted to a frame it can start on, and that is no move of the owner's.
+                if (state.restartOffer) endRestartOffer()
             }
             syncPosition()
         }
@@ -367,7 +378,7 @@ internal class PlayerSession(context: Context) {
             QueueRules.placeOf(queue, ref)?.let { QueueRules.movedTo(queue, it) }?.takeIf { it.current.ref == ref }
         }
         queueBackwards = false
-        load(ref)
+        load(ref, picked = true)
         return true
     }
 
@@ -384,11 +395,15 @@ internal class PlayerSession(context: Context) {
             player.play()
             return false
         }
-        load(ref)
+        load(ref, picked = true)
         return true
     }
 
-    private fun load(ref: PlayRef) {
+    /**
+     * [picked] is true when the owner chose this very video, from a screen of the app, another app or a row of
+     * "Up next", and false when it only follows the last one: see [ResumeStart].
+     */
+    private fun load(ref: PlayRef, picked: Boolean) {
         savePosition()
         openJob?.cancel()
         countdown?.cancel()
@@ -398,7 +413,7 @@ internal class PlayerSession(context: Context) {
         openJob = main.launch {
             val item = runCatching { repository.open(ref) }.getOrNull()
             when {
-                item != null -> start(item)
+                item != null -> start(item, picked)
                 skipGone(ref) -> Unit
                 else -> {
                     player.stop()
@@ -438,6 +453,7 @@ internal class PlayerSession(context: Context) {
         deleteAnswered = false
         deleteOfferAtMs = null
         endOfferWait()
+        endRestartOffer()
         lastTickMs = null
         second.clear()
         loopJob?.cancel()
@@ -449,14 +465,17 @@ internal class PlayerSession(context: Context) {
         engine.decoderManager.selectAudioDecoder(DecoderMode.AUTO)
     }
 
-    private suspend fun start(item: PlaybackItem) {
+    private suspend fun start(item: PlaybackItem, picked: Boolean) {
         if (item.isPrivate) setSecure(true)
         watchVault(item)
         prefs = item.prefs
         state.item = withQueueNext(item)
         state.durationMs = item.durationMs
-        state.positionMs = item.resumeMs
         state.manualCreditsFromEndMs = item.titleId?.let { localPrefs.getLong(creditsKey(it), 0L) }?.takeIf { it > 0L }
+        // After the owner's credits mark is read, which the credits of this file may come from.
+        val creditsStart = EpisodeEnd.credits(segmentsOf(item), item.durationMs)?.startMs
+        val startMs = ResumeStart.startMs(item.resumeMs, item.rewatch, picked, creditsStart)
+        state.positionMs = startMs
         state.subtitleEncoding = prefs.subtitleEncoding
         val memory = AspectMemory.decode(prefs.aspectMode)
         state.aspectMode = memory.mode
@@ -470,10 +489,11 @@ internal class PlayerSession(context: Context) {
         state.speed = prefs.speed
         player.setPlaybackSpeed(prefs.speed)
         engine.addBundledFont()
-        player.setMediaItem(mediaItem(item, configurations), item.resumeMs)
+        player.setMediaItem(mediaItem(item, configurations), startMs)
         player.prepare()
         player.playWhenReady = true
         switching = false
+        restartPending = RestartOffer.offered(startMs)
         startAudioEffects()
         previews.bind(playbackUri(item), hash(item.uri), item.durationMs, keepOnDisk = !item.isPrivate)
         refreshSegments(item)
@@ -866,7 +886,9 @@ internal class PlayerSession(context: Context) {
         countdown?.cancel()
         state.next = null
         markFinished(item)
-        open(next)
+        queueBackwards = false
+        // The next one follows by itself or by the Next button: nobody chose it for where it was once left.
+        load(next, picked = false)
     }
 
     // ---- Queue, shuffle and repeat (owner request of 2026-11-29) --------------------------------
@@ -900,13 +922,14 @@ internal class PlayerSession(context: Context) {
         }
     }
 
-    private fun moveQueue(place: Int) {
+    /** [picked] is true only for a tap on that very video in "Up next": a queue that moves on by itself picked nothing. */
+    private fun moveQueue(place: Int, picked: Boolean = false) {
         val queue = state.queue ?: return
         val moved = QueueRules.movedTo(queue, place)
         // A place whose file is gone moves nothing.
         if (moved.position != place) return
         state.queue = moved
-        load(moved.current.ref)
+        load(moved.current.ref, picked)
     }
 
     /**
@@ -949,7 +972,7 @@ internal class PlayerSession(context: Context) {
     fun jumpTo(place: Int) {
         if (state.queue?.position == place) return
         queueBackwards = false
-        moveQueue(place)
+        moveQueue(place, picked = true)
     }
 
     /** Off, all, one. With one video and no queue there is no "all". Returns the new mode. */
@@ -1010,6 +1033,33 @@ internal class PlayerSession(context: Context) {
     fun skipSegment() {
         val segment = state.segment ?: return
         seekTo(segment.endMs)
+    }
+
+    // ---- «ابدأ من الأول» (owner request of 2026-12-24) ---------------------------------------------
+
+    /** The resumed video shows its first picture, and from now the pill has [RestartOffer.SHOWN_MS] to be tapped. */
+    private fun showRestartOffer() {
+        restartPending = false
+        state.restartOffer = true
+        restartWait?.cancel()
+        restartWait = main.launch {
+            delay(RestartOffer.SHOWN_MS)
+            restartWait = null
+            state.restartOffer = false
+        }
+    }
+
+    private fun endRestartOffer() {
+        restartPending = false
+        restartWait?.cancel()
+        restartWait = null
+        if (state.restartOffer) state.restartOffer = false
+    }
+
+    /** The pill's tap: back to the start of the video that resumed. */
+    fun restartFromBeginning() {
+        endRestartOffer()
+        seekTo(0)
     }
 
     // ---- Transport ------------------------------------------------------------------------------
@@ -2027,6 +2077,7 @@ internal class PlayerSession(context: Context) {
         pendingSyncPath = null
         vaultWatch?.cancel()
         countdown?.cancel()
+        endRestartOffer()
         stopTicker()
         clearLive()
         second.clear()

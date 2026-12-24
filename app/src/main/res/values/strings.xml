@@ -850,6 +850,10 @@
     <string name="app_button_queue">Up next</string>
     <string name="app_button_queue_hint">The queue, to jump to any video. Shown while a queue plays.</string>
 
+    <!-- The clock in the player (owner request of 2026-12-24) -->
+    <string name="app_player_clock">Clock in the player</string>
+    <string name="app_player_clock_hint">The phone\'s time beside the video\'s time, while the controls show</string>
+
     <!-- Search in Settings (owner request of 2026-12-24). Keep this block whole. -->
     <string name="app_settings_search">Search settings</string>
     <string name="app_settings_search_nothing">No setting found</string>

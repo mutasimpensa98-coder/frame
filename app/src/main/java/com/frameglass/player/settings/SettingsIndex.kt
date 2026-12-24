@@ -210,6 +210,10 @@ internal enum class Setting(
         SettingsPlace.PLAYBACK, R.string.app_equaliser, R.string.app_equaliser_hint,
         "equalizer eq bass treble إيكولايزر معادل باس", needs = Needs.EQUALISER,
     ),
+    PLAYER_CLOCK(
+        SettingsPlace.PLAYBACK, R.string.app_player_clock, R.string.app_player_clock_hint,
+        "time hour watch phone الوقت الساعة الحالية توقيت الهاتف",
+    ),
     PLAYER_BUTTONS(
         SettingsPlace.PLAYBACK, R.string.app_settings_player_buttons, R.string.app_player_buttons_hint,
         "controls أزرار المشغل تحكم", opens = SettingsPlace.PLAYER_BUTTONS,

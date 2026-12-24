@@ -146,6 +146,7 @@ class PlayerPlusTest {
         .withPlayerButtons(listOf(rotate, audio))
         .withEqualiser(EqualiserChoice(bands = listOf(100, -200, 300)))
         .copy(keepVolumeBoost = true, evenLoudness = true, afterVideoEnds = AfterVideoEnds.OFFER_DELETE, equaliserOn = true)
+        .copy(playerClock = false)
 
     @Test
     fun theSettingsFileRoundTrips() {
@@ -161,7 +162,7 @@ class PlayerPlusTest {
         val file = mutablePreferencesOf()
         SettingsPrefs.write(file, AppSettings(cinemaMode = true))
         for (name in listOf("playerButtons", "equaliser", "afterVideoEnds")) file.remove(stringPreferencesKey(name))
-        for (name in listOf("keepVolumeBoost", "evenLoudness", "equaliserOn")) file.remove(booleanPreferencesKey(name))
+        for (name in listOf("keepVolumeBoost", "evenLoudness", "equaliserOn", "playerClock")) file.remove(booleanPreferencesKey(name))
         val read = SettingsPrefs.read(file)
         assertEquals(AppSettings(cinemaMode = true), read)
         SettingsPrefs.write(file, read)
@@ -192,8 +193,8 @@ class PlayerPlusTest {
     fun aBackupWrittenBeforeTheSettingsKeepsWhatThePhoneHolds() {
         val json = Json { encodeDefaults = true }
         val older = json.encodeToString(BackupSettings.serializer(), BackupSettings.from(AppSettings()))
-            .replace(Regex(""","(playerButtons|keepVolumeBoost|evenLoudness|afterVideoEnds|equaliserOn|equaliser)":[^,}]*"""), "")
-        for (name in listOf("playerButtons", "keepVolumeBoost", "evenLoudness", "afterVideoEnds", "equaliserOn", "\"equaliser\"")) {
+            .replace(Regex(""","(playerButtons|keepVolumeBoost|evenLoudness|afterVideoEnds|equaliserOn|equaliser|playerClock)":[^,}]*"""), "")
+        for (name in listOf("playerButtons", "keepVolumeBoost", "evenLoudness", "afterVideoEnds", "equaliserOn", "\"equaliser\"", "playerClock")) {
             assertFalse(name, name in older)
         }
         val saved = json.decodeFromString(BackupSettings.serializer(), older)
@@ -205,6 +206,7 @@ class PlayerPlusTest {
         assertEquals(onPhone.afterVideoEnds, back.afterVideoEnds)
         assertEquals(onPhone.equaliserOn, back.equaliserOn)
         assertEquals(onPhone.equaliser, back.equaliser)
+        assertEquals(onPhone.playerClock, back.playerClock)
     }
 
     @Test
@@ -216,6 +218,7 @@ class PlayerPlusTest {
         assertFalse(back.keepVolumeBoost)
         assertFalse(back.equaliserOn)
         assertEquals(AfterVideoEnds.NOTHING, back.afterVideoEnds)
+        assertTrue(back.playerClock)
     }
 
     @Test
@@ -232,16 +235,18 @@ class PlayerPlusTest {
         // Saving any setting must not write the defaults of the others, or a default changed later never reaches this phone.
         val file = mutablePreferencesOf()
         SettingsPrefs.write(file, AppSettings(cinemaMode = true))
-        for (name in listOf("keepVolumeBoost", "evenLoudness", "equaliserOn")) {
+        for (name in listOf("keepVolumeBoost", "evenLoudness", "equaliserOn", "playerClock")) {
             assertFalse(name, file.contains(booleanPreferencesKey(name)))
         }
         assertFalse(file.contains(stringPreferencesKey("afterVideoEnds")))
         // What the owner chose is written, read back, and removed again when it returns to the default.
-        val chosen = AppSettings(keepVolumeBoost = true, equaliserOn = true, afterVideoEnds = AfterVideoEnds.OFFER_DELETE)
+        val chosen = AppSettings(keepVolumeBoost = true, equaliserOn = true, afterVideoEnds = AfterVideoEnds.OFFER_DELETE, playerClock = false)
         SettingsPrefs.write(file, chosen)
         assertEquals(chosen, SettingsPrefs.read(file))
+        assertEquals(false, file[booleanPreferencesKey("playerClock")])
         SettingsPrefs.write(file, AppSettings())
         assertFalse(file.contains(booleanPreferencesKey("keepVolumeBoost")))
+        assertFalse(file.contains(booleanPreferencesKey("playerClock")))
         assertFalse(file.contains(stringPreferencesKey("afterVideoEnds")))
         assertEquals(AppSettings(), SettingsPrefs.read(file))
     }

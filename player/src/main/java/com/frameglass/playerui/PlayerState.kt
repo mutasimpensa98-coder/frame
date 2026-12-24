@@ -139,6 +139,10 @@ internal class PlayerState {
     /** Repeat off, all or one. Repeat one loops a single video too. It goes back to off when the player closes. */
     var repeat by mutableStateOf(RepeatMode.OFF)
 
+    // ---- Resume any video (owner request of 2026-12-24) ----
+    /** «ابدأ من الأول»: the video resumed where it was left, and for a few seconds a pill offers its start. */
+    var restartOffer by mutableStateOf(false)
+
     fun clearForNewItem() {
         failure = null
         finished = false
@@ -167,6 +171,7 @@ internal class PlayerState {
         audioDecoder = ""
         markedWatched = false
         deleteOffer = false
+        restartOffer = false
     }
 }
 
@@ -223,6 +228,9 @@ internal class PlayerUiState {
     var feedback by mutableStateOf<Feedback?>(null)
     var scrub by mutableStateOf<Scrub?>(null)
     var inPip by mutableStateOf(false)
+
+    /** The player is the screen in front. The clock keeps time only then. */
+    var resumed by mutableStateOf(false)
 
     /** Bumped by every touch on the controls, to restart the auto-hide timer. */
     var interaction by mutableIntStateOf(0)

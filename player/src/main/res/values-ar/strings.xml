@@ -276,4 +276,8 @@
     <string name="player_shuffle_off">متوقف</string>
     <string name="player_shuffle_now_on">التشغيل العشوائي مفعّل</string>
     <string name="player_shuffle_now_off">التشغيل العشوائي متوقف</string>
+
+    <!-- The clock and resume any video (owner requests of 2026-12-24) -->
+    <string name="player_clock_now">الساعة الآن %1$s</string>
+    <string name="player_restart">ابدأ من الأول</string>
 </resources>

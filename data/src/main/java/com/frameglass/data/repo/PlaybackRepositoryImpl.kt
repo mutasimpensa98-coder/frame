@@ -105,8 +105,6 @@ internal class PlaybackRepositoryImpl(
         val current = playables.firstOrNull { it.key == file.playableKey }
         val next = current?.let { NextUp.after(playables, it.key) }
         val state = watch.get(file.playableKey)
-        val session = watch.session()
-        val sessionLive = session?.watchKey == file.playableKey
         val season = current?.season?.takeIf { current.numbered && title?.kind != com.frameglass.data.api.TitleKind.MOVIE }
         val episode = current?.number?.takeIf { season != null }
         val nextFile = if (next == null && needsFolderOrder(title)) nextInFolder(file) else null
@@ -122,13 +120,14 @@ internal class PlaybackRepositoryImpl(
             season = season,
             episode = episode,
             posterPath = title?.coverPath ?: title?.framePath ?: file.framePath,
-            resumeMs = WatchRules.resumeMs(state, sessionLive),
+            resumeMs = WatchRules.resumeMs(state),
             durationMs = file.durationMs.takeIf { it > 0 } ?: state?.durationMs ?: 0,
             sidecars = sidecars(File(path), file.fileId),
             segments = file.titleId?.let { segments(it, season, current?.episode?.id) }.orEmpty(),
             prefs = prefs(file.titleId, file.fileId),
             next = next?.let { PlayRef(playableKey = it.key) } ?: nextFile?.let { PlayRef(fileRowId = it.rowId) },
             nextLabel = next?.let { nextLabel(it) } ?: nextFile?.let { CleanName.of(it.relPath, it.releaseTags) },
+            rewatch = WatchRules.rewatch(state),
         )
     }
 
@@ -204,7 +203,6 @@ internal class PlaybackRepositoryImpl(
         val key = PlayableKeys.uri(sha256(uri))
         val name = displayName(parsed) ?: path?.let { File(it).name } ?: uri.substringAfterLast('/')
         val state = watch.get(key)
-        val session = watch.session()
         val file = path?.let(::File)?.takeIf { it.exists() }
         val tag = SidecarDisk.tagOf(file?.parentFile ?: File(""), name)
         return PlaybackItem(
@@ -218,13 +216,14 @@ internal class PlaybackRepositoryImpl(
             season = tag?.season,
             episode = tag?.episode,
             posterPath = null,
-            resumeMs = WatchRules.resumeMs(state, session?.watchKey == key),
+            resumeMs = WatchRules.resumeMs(state),
             durationMs = state?.durationMs ?: 0,
             sidecars = file?.let { sidecars(it, key) }.orEmpty(),
             segments = emptyList(),
             prefs = prefs(null, key),
             next = null,
             nextLabel = null,
+            rewatch = WatchRules.rewatch(state),
         )
     }
 

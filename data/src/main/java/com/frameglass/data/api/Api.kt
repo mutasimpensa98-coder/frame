@@ -58,7 +58,7 @@ data class HeroItem(
     val dominantColor: Int?,
     /** A second colour of the same cover, for "Colours follow the cover". Null when the cover is close to one colour. */
     val secondColor: Int? = null,
-    /** True for a started title, so the pill reads Resume, otherwise Play. */
+    /** True for a started title, and for a watched film left midway when played again: the pill reads Resume, otherwise Play. */
     val resumable: Boolean,
     val play: PlayRef?,
     /** A personal or social video, which must not be labelled a movie. */
@@ -360,6 +360,7 @@ data class PlaybackItem(
     val season: Int?,
     val episode: Int?,
     val posterPath: String?,
+    /** Where the video was left, or 0 to start it from the beginning. */
     val resumeMs: Long,
     val durationMs: Long,
     val sidecars: List<SidecarSubtitle>,
@@ -369,6 +370,12 @@ data class PlaybackItem(
     val nextLabel: String?,
     /** In the private folder: block screenshots, keep the name out of notifications and recents. */
     val isPrivate: Boolean = false,
+    /**
+     * [resumeMs] is a place inside a video already marked watched: a rewatch left midway (owner request of
+     * 2026-12-24). The player resumes it when the owner picks the video, and starts it from the beginning when it
+     * only comes up as the next one.
+     */
+    val rewatch: Boolean = false,
 )
 
 interface PlaybackRepository {
@@ -492,6 +499,11 @@ data class AppSettings(
     val equaliserOn: Boolean = false,
     /** The equaliser's setting as EqualiserChoice writes it. Null until the owner picks: the device's flat bands. */
     val equaliser: String? = null,
+    /**
+     * The phone's clock beside the player's time readout (owner request of 2026-12-24). On by default. It shows and
+     * keeps time only while the controls show.
+     */
+    val playerClock: Boolean = true,
     // ---- End of player plus. ----
     // ---- Library plus (owner requests of 2026-11-29). Keep this block whole; see ApiLibraryPlus.kt. ----
     /**

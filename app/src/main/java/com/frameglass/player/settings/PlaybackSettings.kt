@@ -115,6 +115,13 @@ internal fun PlaybackSettingsScreen() {
                         onChange = { value -> model.updateSettings { it.copy(equaliserOn = value) } },
                     )
                 }
+                // ---- The clock in the player (owner request of 2026-12-24) ----
+                SettingsDivider()
+                ToggleRow(
+                    setting = Setting.PLAYER_CLOCK,
+                    checked = settings.playerClock,
+                    onChange = { value -> model.updateSettings { it.copy(playerClock = value) } },
+                )
                 SettingsDivider(LinkDividerInset)
                 SettingsLink(
                     icon = Icons.Rounded.SmartButton,

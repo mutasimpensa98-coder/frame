@@ -148,6 +148,23 @@ class VaultCardsTest {
         assertEquals(100, state.durationMs)
         assertEquals(9, state.lastPlayedAt)
     }
+
+    @Test
+    fun aPrivateVideoResumesByTheLibrarysRule() {
+        // Owner request of 2026-12-24: watched or not, a video left midway continues there, in here as outside.
+        val rewatch = VaultCards.watchOf(item(1, episode(1, 1), position = 300_000, duration = 1_000_000, watched = true, at = 9))
+        assertEquals(300_000, WatchRules.resumeMs(rewatch))
+        assertTrue(WatchRules.rewatch(rewatch))
+        val unwatched = VaultCards.watchOf(item(2, episode(2, 2), position = 300_000, duration = 1_000_000, at = 9))
+        assertEquals(300_000, WatchRules.resumeMs(unwatched))
+        assertFalse(WatchRules.rewatch(unwatched))
+        val pastMark = VaultCards.watchOf(item(3, episode(3, 3), position = 950_000, duration = 1_000_000, watched = true, at = 9))
+        assertEquals(0, WatchRules.resumeMs(pastMark))
+        val finished = VaultCards.watchOf(item(4, episode(4, 4), duration = 1_000_000, watched = true, at = 9))
+        assertEquals(0, WatchRules.resumeMs(finished))
+        val firstSeconds = VaultCards.watchOf(item(5, episode(5, 5), position = 3_000, duration = 1_000_000, at = 9))
+        assertEquals(0, WatchRules.resumeMs(firstSeconds))
+    }
 }
 
 class VaultPlayablesTest {
