@@ -224,6 +224,9 @@ internal class PlayerUiState {
     var scrub by mutableStateOf<Scrub?>(null)
     var inPip by mutableStateOf(false)
 
+    /** The player is the screen in front. The clock keeps time only then. */
+    var resumed by mutableStateOf(false)
+
     /** Bumped by every touch on the controls, to restart the auto-hide timer. */
     var interaction by mutableIntStateOf(0)
 

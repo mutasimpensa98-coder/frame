@@ -256,4 +256,7 @@
     <string name="player_shuffle_off">Off</string>
     <string name="player_shuffle_now_on">Shuffle on</string>
     <string name="player_shuffle_now_off">Shuffle off</string>
+
+    <!-- The clock and resume any video (owner requests of 2026-12-24) -->
+    <string name="player_clock_now">Time now %1$s</string>
 </resources>

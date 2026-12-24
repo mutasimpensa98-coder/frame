@@ -729,11 +729,13 @@ class PlayerActivity : ComponentActivity(), PlayerActions, PlayerWindow {
     override fun onResume() {
         super.onResume()
         resumed = true
+        ui.resumed = true
         enterPopUpSoon()
     }
 
     override fun onPause() {
         resumed = false
+        ui.resumed = false
         super.onPause()
         session.savePosition()
     }
