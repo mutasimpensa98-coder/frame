@@ -13,8 +13,10 @@ import com.frameglass.data.api.DeleteResult
 import com.frameglass.data.api.MediaEntry
 import com.frameglass.data.api.MediaGroup
 import com.frameglass.data.api.MediaManager
+import com.frameglass.data.api.PhoneTrash
 import com.frameglass.data.api.StorageSummary
 import com.frameglass.data.api.TrashConsentSource
+import com.frameglass.data.api.TrashSource
 import com.frameglass.data.db.FrameDb
 import com.frameglass.data.db.MediaFile
 import com.frameglass.data.logic.CleanupRules
@@ -29,6 +31,7 @@ import com.frameglass.data.scan.MediaStoreTrash
 import com.frameglass.data.scan.SidecarDisk
 import com.frameglass.data.scan.Volumes
 import com.frameglass.data.secure.SafeFiles
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
@@ -56,11 +59,16 @@ internal class MediaManagerImpl(
     private val volumes: Volumes,
     private val store: MediaStoreTrash,
     private val deleted: DeletedLog,
+    scope: CoroutineScope,
     private val catchUp: () -> CatchUp,
-) : MediaManager, TrashConsentSource, CleanupSource, DeletedFilesSource {
+) : MediaManager, TrashConsentSource, CleanupSource, DeletedFilesSource, TrashSource {
     private val running = Mutex()
     private val consents = MutableSharedFlow<IntentSender>(extraBufferCapacity = 1)
     private val answers = Channel<Boolean>(Channel.CONFLATED)
+
+    /** The Trash page (owner request of 2026-12-24). It asks the owner through the same confirmation as a delete. */
+    override val trash: PhoneTrash =
+        PhoneTrashImpl(store, volumes, snapshots, scope, ::askConsent) { catchUp().onFoldersChanged() }
 
     private fun <T> view(block: (Snapshot) -> T): Flow<T> =
         snapshots.flow.map { block(it) }.distinctUntilChanged().flowOn(Dispatchers.Default)
@@ -205,7 +213,7 @@ internal class MediaManagerImpl(
             }
             if (run.waiting.isNotEmpty()) {
                 val uris = run.waiting.mapNotNull { (target, _) -> run.uriOf(target) }
-                run.settle(askConsent(uris))
+                run.settle(askConsent(store.consentRequest(uris)))
             }
 
             run.gone.toList().chunked(ROW_CHUNK).forEach { db.scan().markUnavailable(it) }
@@ -215,6 +223,8 @@ internal class MediaManagerImpl(
                 forgetSession(run.gone)
             }
             if (targets.isNotEmpty()) catchUp().onFoldersChanged()
+            // The Trash row of the Media Manager counts what this delete just sent there.
+            if (run.trashed > 0) trash.refresh()
             DeleteResult(run.trashed, run.deleted, run.failed, run.freed)
         }
     }
@@ -235,10 +245,13 @@ internal class MediaManagerImpl(
         answers.trySend(confirmed)
     }
 
-    /** With no screen listening nothing can ask the owner, so those files stay and are reported. */
-    private suspend fun askConsent(uris: List<Uri>): Boolean {
+    /**
+     * With no screen listening nothing can ask the owner, so those files stay and are reported. [request] is null
+     * when Android would not offer a confirmation at all.
+     */
+    private suspend fun askConsent(request: IntentSender?): Boolean {
         if (consents.subscriptionCount.value == 0) return false
-        val sender = store.consentRequest(uris) ?: return false
+        val sender = request ?: return false
         answers.tryReceive()
         consents.emit(sender)
         return withTimeoutOrNull(CONSENT_WAIT_MS) { answers.receive() } == true

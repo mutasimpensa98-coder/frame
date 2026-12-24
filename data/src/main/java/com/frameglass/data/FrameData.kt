@@ -170,7 +170,7 @@ internal class DataServices(context: Context, clock: Clock) : FrameServices, Upd
     override val settings: SettingsRepository get() = settingsStore
 
     override val media: MediaManager by lazy {
-        MediaManagerImpl(context, db, snapshots, volumes, MediaStoreTrash(context), deletedLog) { catchUp }
+        MediaManagerImpl(context, db, snapshots, volumes, MediaStoreTrash(context), deletedLog, scope) { catchUp }
     }
 
     override val vault: PrivateVault get() = privateFolder.value
