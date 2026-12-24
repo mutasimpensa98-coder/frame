@@ -811,6 +811,8 @@ internal class PrivateVaultImpl(
         val stored = File(folder, row.storedName)
         if (!stored.isFile) return null
         val title = titleId?.let { titles.title(it) }
+        // The same rule as the library: a private video left midway continues there, watched or not.
+        val state = VaultCards.watchOf(row)
         val next = NextUp.after(playables, current.key)
         val season = current.season.takeIf { current.numbered && title?.kind != TitleKind.MOVIE }
         val episode = current.number.takeIf { season != null }
@@ -825,7 +827,7 @@ internal class PrivateVaultImpl(
             season = season,
             episode = episode,
             posterPath = title?.coverPath ?: title?.framePath ?: row.file.framePath,
-            resumeMs = WatchRules.resumeMs(VaultCards.watchOf(row), false),
+            resumeMs = WatchRules.resumeMs(state),
             durationMs = row.file.durationMs.takeIf { it > 0 } ?: row.watchDurationMs,
             sidecars = sidecars(row),
             segments = titleId?.let { SegmentRules.pick(db.meta().segments(it), season, row.file.episodeId) }.orEmpty(),
@@ -833,6 +835,7 @@ internal class PrivateVaultImpl(
             next = next?.let { PlayRef(playableKey = VaultRefs.item(it.best.rowId)) },
             nextLabel = next?.let(::nextLabel),
             isPrivate = true,
+            rewatch = WatchRules.rewatch(state),
         )
     }
 

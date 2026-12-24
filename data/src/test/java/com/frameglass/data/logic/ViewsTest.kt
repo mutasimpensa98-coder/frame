@@ -113,6 +113,53 @@ class HomeBuilderTest {
     }
 
     @Test
+    fun aWatchedFilmLeftMidwayOnARewatchStaysOutOfContinueWatching() {
+        // Owner request of 2026-12-24: it resumes when it is opened, and Continue watching still means unfinished.
+        val titles = (1L..4L).map { row(it, TitleKind.MOVIE) }
+        val watch = listOf(
+            state("t:1", 1, position = 5, at = 90),
+            state("t:2", 2, position = 300_000, watched = true, at = 50),
+            state("t:3", 3, position = 300_000, at = 10),
+            state("t:4", 4, position = 950_000, watched = true, at = 5),
+        )
+        val feed = HomeBuilder.build(snapshot(titles, titles.map { movieFile(it.id) }, watch = watch), labels)
+        assertEquals(1L, feed.heroes.first().titleId)
+        assertEquals(listOf(3L), feed.continueWatching.map { it.titleId })
+    }
+
+    @Test
+    fun theHeroOfAFilmLeftMidwayOnARewatchReadsResume() {
+        val titles = listOf(row(1, TitleKind.MOVIE), row(2, TitleKind.MOVIE))
+        val files = titles.map { movieFile(it.id) }
+        val midway = HomeBuilder.build(snapshot(titles, files, watch = listOf(state("t:2", 2, position = 300_000, watched = true, at = 50))), labels)
+        assertEquals(2L, midway.heroes.first().titleId)
+        assertTrue(midway.heroes.first().resumable)
+        // It is no Continue watching card, so the hero stands for none.
+        assertNull(midway.heroes.first().continueItem)
+        assertTrue(midway.continueWatching.isEmpty())
+        // Left past the watched mark, or finished, it starts over and reads Play.
+        val pastMark = HomeBuilder.build(snapshot(titles, files, watch = listOf(state("t:2", 2, position = 950_000, watched = true, at = 50))), labels)
+        assertFalse(pastMark.heroes.first().resumable)
+        val finished = HomeBuilder.build(snapshot(titles, files, watch = listOf(state("t:2", 2, watched = true, at = 50))), labels)
+        assertFalse(finished.heroes.first().resumable)
+    }
+
+    @Test
+    fun rewatchingAnOldEpisodeKeepsTheSeriesCardOnTheNextUnwatchedOne() {
+        val titles = listOf(row(1, TitleKind.MOVIE), row(9, TitleKind.SERIES))
+        val files = listOf(movieFile(1)) + (1..3).map { episodeFile(10L + it, 9, it) }
+        val watch = listOf(
+            state("t:1", 1, position = 5, at = 90),
+            // Episode 1 was played again and left midway, after episode 2 was finished.
+            state("t:9:s1:e1", 9, position = 300_000, watched = true, at = 40),
+            state("t:9:s1:e2", 9, watched = true, at = 20),
+        )
+        val item = HomeBuilder.build(snapshot(titles, files, watch = watch), labels).continueWatching.single()
+        assertEquals("t:9:s1:e3", item.play.playableKey)
+        assertEquals(0f, item.progress, 0f)
+    }
+
+    @Test
     fun continueWatchingHoldsOneItemPerSeries() {
         val titles = listOf(row(1, TitleKind.MOVIE), row(9, TitleKind.SERIES))
         val files = listOf(movieFile(1)) + (1..3).map { episodeFile(10L + it, 9, it) }

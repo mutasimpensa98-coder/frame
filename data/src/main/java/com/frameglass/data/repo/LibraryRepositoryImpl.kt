@@ -219,7 +219,7 @@ internal class LibraryRepositoryImpl(
             matchState = title.matchState,
             play = chosen?.ref(),
             playLabel = chosen?.takeIf { !info.isMovie && it.numbered }?.let { labels.episode(it.season, it.number) },
-            resumable = if (info.isMovie) chosen?.inProgress == true else info.started && pick != null,
+            resumable = if (info.isMovie) chosen?.inProgress == true || chosen?.rewatch == true else info.started && pick != null,
             seasons = seasons(info),
             unavailable = !info.available,
             favorite = title.favorite,

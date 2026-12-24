@@ -88,23 +88,70 @@ class WatchRulesTest {
     }
 
     @Test
-    fun watchedRestartsFromZero() {
-        assertEquals(0, WatchRules.resumeMs(watch(key, 950_000, true), sessionLive = false))
-    }
-
-    @Test
-    fun leavingPastTheWatchedMarkRestartsEvenIfItWasTheLastSession() {
-        assertEquals(0, WatchRules.resumeMs(watch(key, 950_000, true), sessionLive = true))
-    }
-
-    @Test
-    fun aRewatchKilledMidwayRestoresItsPosition() {
-        assertEquals(300_000, WatchRules.resumeMs(watch(key, 300_000, true), sessionLive = true))
-    }
-
-    @Test
     fun unwatchedResumes() {
-        assertEquals(1234, WatchRules.resumeMs(watch(key, 1234), sessionLive = false))
+        assertEquals(123_456, WatchRules.resumeMs(watch(key, 123_456)))
+        assertFalse(WatchRules.rewatch(watch(key, 123_456)))
+    }
+
+    @Test
+    fun aWatchedVideoLeftMidwayResumesInALaterSession() {
+        // Owner request of 2026-12-24: the state is all that is read, so which video played last changes nothing.
+        val left = watch(key, 300_000, watched = true)
+        assertEquals(300_000, WatchRules.resumeMs(left))
+        assertTrue(WatchRules.rewatch(left))
+        assertEquals(899_999, WatchRules.resumeMs(watch(key, 899_999, watched = true)))
+    }
+
+    @Test
+    fun aWatchedVideoLeftPastTheWatchedMarkRestarts() {
+        assertEquals(0, WatchRules.resumeMs(watch(key, 900_000, watched = true)))
+        assertEquals(0, WatchRules.resumeMs(watch(key, 950_000, watched = true)))
+        assertFalse(WatchRules.rewatch(watch(key, 950_000, watched = true)))
+    }
+
+    @Test
+    fun aFinishedVideoRestarts() {
+        val finished = WatchRules.onFinished(watch(key, 500_000), key, 1, 1_000_000, 9)
+        assertEquals(0, WatchRules.resumeMs(finished))
+        assertFalse(WatchRules.rewatch(finished))
+    }
+
+    @Test
+    fun aHandMarkedVideoRestarts() {
+        val marked = WatchRules.onManual(watch(key, 500_000), key, 1, true)
+        assertEquals(0, WatchRules.resumeMs(marked))
+        assertFalse(WatchRules.rewatch(marked))
+        // Taking the mark away gives no place back either.
+        assertEquals(0, WatchRules.resumeMs(WatchRules.onManual(marked, key, 1, false)))
+    }
+
+    @Test
+    fun theFirstSecondsRestart() {
+        assertEquals(0, WatchRules.resumeMs(watch(key, 4_999)))
+        assertEquals(0, WatchRules.resumeMs(watch(key, 4_999, watched = true)))
+        assertFalse(WatchRules.rewatch(watch(key, 4_999, watched = true)))
+        assertEquals(5_000, WatchRules.resumeMs(watch(key, 5_000)))
+        assertEquals(5_000, WatchRules.resumeMs(watch(key, 5_000, watched = true)))
+    }
+
+    @Test
+    fun aRewatchSavedAgainStaysWatchedAndKeepsItsPlace() {
+        val done = WatchRules.onFinished(null, key, 1, 1_000_000, 1)
+        val again = WatchRules.onPosition(done, key, 1, 400_000, 1_000_000, 2)
+        assertTrue(again.watched)
+        assertEquals(400_000, WatchRules.resumeMs(again))
+    }
+
+    @Test
+    fun withNoLengthKnownTheWatchedMarkCannotBePlacedSoThePlaceIsKept() {
+        val noLength = WatchState(key, 300_000, 0, true, 0, 1)
+        assertEquals(300_000, WatchRules.resumeMs(noLength))
+    }
+
+    @Test
+    fun nothingSavedStartsFromTheBeginning() {
+        assertEquals(0, WatchRules.resumeMs(null))
+        assertFalse(WatchRules.rewatch(null))
     }
 
     @Test
